@@ -342,6 +342,10 @@ input:focus{outline:none;border-color:#2fbf71}
     <div class="card" style="padding:8px 10px">
       <table class="tbl" id="tblBody"></table>
     </div>
+    <div class="card">
+      <div class="h2" style="margin-bottom:10px">هدافين الدوري</div>
+      <div class="list" id="scorersList"></div>
+    </div>
     <button class="btn alt" id="btnTableBack">رجوع</button>
   </section>
 
@@ -1567,6 +1571,7 @@ window.Scene = (function () {
       history: []
     };
     G.s = s;
+    buildScorers();
     save();
     return s;
   }
@@ -1881,13 +1886,20 @@ window.Scene = (function () {
     pushNews(M.myGoals >= 2
       ? ('هدفين في ماتش واحد مع ' + me.name + ' — الجمهور بيدعي لك')
       : (rating >= 7.6 ? ('رجل الماتش في ماتش ' + me.name)
-        : (rating < 6.2 ? ('ماتش ضعيف ضد ' + M.opp.name + ' — الكوتش مش مبسوط')
+        : (rating < 6.2 ? ('أداء باهت منك ضد ' + M.opp.name + ' — الكوتش مش مبسوط')
           : ('ماتش عادي ضد ' + M.opp.name))),
       rating >= 7.6 ? 'ok' : (rating < 6.2 ? 'bad' : 'neu'));
 
     // league
     var myScore = M.myGoals + M.mateGoals, oppScore = M.oppGoals;
     applyResult(s.myIdx, M.opp.i, myScore, oppScore);
+    // scorers: my goals + my team's other goals + everyone else
+    if (!s.scorers) buildScorers();
+    var myScorer = null;
+    s.scorers.forEach(function (p) { if (p.me) myScorer = p; });
+    if (myScorer) { myScorer.c = M.me.name; myScorer.g += M.myGoals; }
+    addGoals(M.me.name, Math.max(0, myScore - M.myGoals));
+    addGoals(M.opp.name, oppScore);
     // other fixtures in the round
     var fx = roundFixtures();
     for (var i = 0; i < fx.length; i++) {
@@ -1896,6 +1908,8 @@ window.Scene = (function () {
       var ga = pois(clamp(1.15 + (a.str - b.str) / 45, 0.2, 2.8));
       var gb = pois(clamp(1.15 - (a.str - b.str) / 45, 0.2, 2.8));
       applyResult(fx[i][0], fx[i][1], ga, gb);
+      addGoals(a.name, ga);
+      addGoals(b.name, gb);
     }
     s.league.round++;
     save();
@@ -2026,6 +2040,20 @@ window.Scene = (function () {
         '</td><td>' + toAr(tm.gf) + '</td><td>' + toAr(tm.ga) + '</td><td><b>' + toAr(tm.pts) + '</b></td></tr>';
     });
     $('tblBody').innerHTML = html;
+    var sc = $('scorersList');
+    if (sc) {
+      if (!s.scorers) buildScorers();
+      var top = s.scorers.slice().sort(function (a, b) { return b.g - a.g; }).slice(0, 8);
+      sc.innerHTML = '';
+      top.forEach(function (p, i) {
+        var d = document.createElement('div');
+        d.className = 'it';
+        if (p.me) d.style.borderColor = '#2fbf71';
+        d.innerHTML = '<span>' + toAr(i + 1) + '. ' + p.n + ' <b class="tiny" style="opacity:.6">' + p.c + '</b></span>' +
+          '<b class="' + (p.me ? 'ok' : '') + '">' + toAr(p.g) + ' هدف</b>';
+        sc.appendChild(d);
+      });
+    }
     $('tbDiv').textContent = DIV_NAME[s.div];
     show('s-table');
   }
@@ -2118,6 +2146,7 @@ window.Scene = (function () {
     var strength = Math.round(rnd(42, 52) + (3 - s.div) * 8);
     s.league = newLeague(s.div, myIdx, strength);
     s.player.season = { apps: 0, goals: 0, ratingSum: 0, motm: 0 };
+    buildScorers();
     s.contract.years = Math.max(0, s.contract.years - 1);
     s.weather = (Math.random() * WEATHER.length) | 0;
     s.living = ((HOUSES[s.life.house] || HOUSES[0]).living || 1) + (3 - s.div) - 1;
@@ -2255,6 +2284,39 @@ window.Scene = (function () {
       box.appendChild(b);
     });
     show('s-kit');
+  }
+
+  /* ---------------- league scorers ---------------- */
+  var FIRST_N = ['محمد', 'أحمد', 'مصطفى', 'كريم', 'يوسف', 'عمر', 'زياد', 'حسن', 'إبراهيم', 'محمود', 'سيف', 'طارق', 'أنس', 'بلال'];
+  var LAST_N = ['الشناوي', 'فتحي', 'سليمان', 'النجار', 'منصور', 'عبد الله', 'خليل', 'رجب', 'شعبان', 'الجزار', 'بدوي', 'سالم', 'الديب', 'قنديل'];
+
+  function buildScorers() {
+    var s = G.s;
+    var list = [];
+    s.league.teams.forEach(function (t, ti) {
+      for (var k = 0; k < 2; k++) {
+        var n = FIRST_N[(ti * 3 + k * 5) % FIRST_N.length] + ' ' + LAST_N[(ti * 7 + k * 4) % LAST_N.length];
+        list.push({ n: n, c: t.name, g: 0, w: k === 0 ? 0.62 : 0.38, me: false });
+      }
+    });
+    list.push({ n: s.name, c: myTeam().name, g: 0, w: 0, me: true });
+    s.scorers = list;
+  }
+
+  function addGoals(clubName, count) {
+    var s = G.s;
+    if (!s.scorers) buildScorers();
+    var pool = s.scorers.filter(function (p) { return p.c === clubName && !p.me; });
+    if (!pool.length) return;
+    for (var i = 0; i < count; i++) {
+      var r = Math.random(), pick = pool[0];
+      var acc = 0;
+      for (var k = 0; k < pool.length; k++) {
+        acc += pool[k].w;
+        if (r <= acc) { pick = pool[k]; break; }
+      }
+      pick.g++;
+    }
   }
 
   /* ---------------- training drills ---------------- */
