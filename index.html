@@ -650,7 +650,16 @@ window.Scene = (function () {
     swish: function () { this.noise(0.18, 3200, 0.7, 0.14, 'highpass'); },
     crowdOn: function () {
       this.init();
-      if (!this.ac || !this.on || this.crowdSrc) return;
+      if (!this.ac || !this.on) return;
+      if (this.crowdSrc) {
+        this.resume();
+        try {
+          var g0 = this.crowdGain, t0 = this.ac.currentTime;
+          g0.gain.cancelScheduledValues(t0);
+          g0.gain.setValueAtTime(0.055, t0);
+        } catch (e) {}
+        return;
+      }
       try {
         var ac = this.ac;
         var src = ac.createBufferSource(); src.buffer = this.buf; src.loop = true;
@@ -1269,7 +1278,7 @@ window.Scene = (function () {
   }
   function onDown(e) {
     if (S.phase !== 'draw') return;
-    Sfx.init(); Sfx.resume();
+    Sfx.init(); Sfx.resume(); Sfx.crowdOn();
     var p = pt(e);
     if (dist(p, S.start) > S.ballR * 4.6) return;
     S.phase = 'drawing';
