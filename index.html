@@ -1359,6 +1359,8 @@ window.Scene = (function () {
     if (!opp) { endSeason(); return; }
     var me = myTeam();
     var scs = pickScenarios(G.s.pos, G.s.diff);
+    // an unhappy coach picks you less: one fewer moment in the match
+    if (G.s.rel.coach < 35 && scs.length > 3) scs = scs.slice(0, scs.length - 1);
     var mateGoals = pois(clamp(1.15 + (me.str - opp.str) / 45, 0.25, 2.6));
     var oppGoals = pois(clamp(1.15 - (me.str - opp.str) / 45, 0.25, 2.6));
     var events = [], i;
@@ -1553,6 +1555,8 @@ window.Scene = (function () {
     $('stAvg').textContent = avg ? n1(avg) : '—';
     $('btnTrain').textContent = s.player.pts > 0 ? 'عندك ' + toAr(s.player.pts) + ' نقطة مهارة' : 'التمرين';
     $('hubMoney').textContent = toAr(s.money) + ' ألف';
+    $('hubContract').textContent = toAr(s.contract.wage) + ' ألف/ماتش · ' + toAr(s.contract.years) + ' مواسم' +
+      (s.rel.coach < 35 ? ' · الكوتش مش مقتنع بيك' : '');
     $('hubContract').textContent = toAr(s.contract.wage) + ' ألف/ماتش · ' + toAr(s.contract.years) + ' مواسم';
     ['coach', 'fans', 'press'].forEach(function (k) {
       var v = Math.round(s.rel[k]);
