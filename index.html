@@ -110,6 +110,8 @@ input:focus{outline:none;border-color:#2fbf71}
   background:#0c141c;border:1px solid #1a2530;border-radius:12px}
 .list .it b{font-weight:800}
 .ok{color:#5be08e}.bad{color:#ff8d7a}.neu{color:#9fb3c2}
+#pressModal{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(4,8,10,.74);z-index:20;padding:16px}
 #err{position:fixed;left:0;right:0;bottom:0;background:#3a0d0d;color:#ffd7d2;font-size:11px;
   padding:6px 10px;display:none;z-index:99;white-space:pre-wrap;direction:ltr}
 </style>
@@ -202,6 +204,19 @@ input:focus{outline:none;border-color:#2fbf71}
       <div class="stat"><b id="stAvg">—</b><span>متوسط التقييم</span></div>
     </div>
 
+    <div class="card">
+      <div class="row between"><span class="tiny">فلوسك</span><b id="hubMoney">٠</b></div>
+      <div class="row between" style="margin-top:6px"><span class="tiny">عقدك</span><b id="hubContract">—</b></div>
+      <div style="margin-top:12px">
+        <div class="row between"><span class="tiny">الكوتش</span><b class="tiny" id="relCoachVal">50</b></div>
+        <div class="bar"><i id="relCoach" style="width:50%"></i></div>
+        <div class="row between" style="margin-top:8px"><span class="tiny">الجمهور</span><b class="tiny" id="relFansVal">50</b></div>
+        <div class="bar"><i id="relFans" style="width:50%"></i></div>
+        <div class="row between" style="margin-top:8px"><span class="tiny">الصحافة</span><b class="tiny" id="relPressVal">50</b></div>
+        <div class="bar"><i id="relPress" style="width:50%"></i></div>
+      </div>
+    </div>
+
     <button class="btn alt" id="btnTrain" style="margin-bottom:10px">التمرين وتوزيع نقاط المهارة</button>
     <button class="btn alt" id="btnTable">جدول الدوري</button>
   </section>
@@ -288,6 +303,22 @@ input:focus{outline:none;border-color:#2fbf71}
     <button class="btn" id="btnSeasonNext" style="margin-top:6px">الموسم الجديد</button>
   </section>
 
+  <!-- ================= OFFERS ================= -->
+  <section id="s-offers" class="screen">
+    <div class="h1" style="margin-bottom:4px">العروض</div>
+    <p class="tiny" id="offersSub" style="margin-bottom:14px">—</p>
+    <div id="offersList"></div>
+    <button class="btn alt" id="btnOffersSkip" style="margin-top:4px">مفيش عرض عاجبني</button>
+  </section>
+
+</div>
+<div id="pressModal">
+  <div class="card" style="width:100%;max-width:520px;margin:0">
+    <div class="tiny">سؤال من الصحافة</div>
+    <div class="h2" id="pressQ" style="margin:8px 0 14px">—</div>
+    <button class="btn alt" id="pressA" style="margin-bottom:8px">—</button>
+    <button class="btn alt" id="pressB">—</button>
+  </div>
 </div>
 <div id="err"></div>
 <script>
@@ -875,10 +906,11 @@ window.Scene = (function () {
       h = groundY(s) - p.y;
 
       if (p.y <= L.goalBottom) {
-        if (p.x < L.cx - L.goalW / 2 || p.x > L.cx + L.goalW / 2) {
+        var tolX = L.goalW * 0.035, tolY = L.goalH * 0.055;
+        if (p.x < L.cx - L.goalW / 2 - tolX || p.x > L.cx + L.goalW / 2 + tolX) {
           first = { event: 'wide', x: p.x, y: p.y, s: s }; break;
         }
-        if (p.y < L.goalTop) {
+        if (p.y < L.goalTop - tolY) {
           first = { event: 'over', x: p.x, y: p.y, s: s }; break;
         }
         first = { event: 'goal', x: p.x, y: p.y, s: s }; break;
@@ -904,23 +936,23 @@ window.Scene = (function () {
     var skill = S.keeper.skill;
     var halfW = L.goalW / 2;
     var side = (first.x >= L.cx) ? 1 : -1;
-    var guessRight = Math.random() < (0.30 + 0.36 * skill);   // 0.28 easy .. 0.70 hard
+    var guessRight = Math.random() < (0.28 + 0.32 * skill);   // 0.28 easy .. 0.70 hard
     var guessSide = guessRight ? side : -side;
-    var err = L.goalW * (0.05 + 0.20 * (1 - skill));           // uncertainty band
+    var err = L.goalW * (0.07 + 0.22 * (1 - skill));           // uncertainty band
     S.keeper.targetX = clamp(
       L.cx + guessSide * halfW * (0.45 + 0.40 * Math.random()) + rnd(-err, err),
       L.cx - halfW * 0.66, L.cx + halfW * 0.66);
     S.keeper.targetY = guessRight
       ? first.y + rnd(-1, 1) * L.goalH * 0.22
       : L.goalBottom - L.goalH * 0.45;
-    S.keeper.reaction = 0.10 + (1 - skill) * 0.10;
-    S.keeper.maxSpeed = L.goalW * (0.70 + 0.65 * skill);
+    S.keeper.reaction = 0.13 + (1 - skill) * 0.10;
+    S.keeper.maxSpeed = L.goalW * (0.62 + 0.58 * skill);
 
     if (first.event === 'goal') {
       var t = first.s / S.speed;
       var kp = keeperAt(t);
-      var ex = (first.x - kp.x) / (L.goalW * (0.125 + 0.03 * (1 - skill)));
-      var ey = (first.y - kp.y) / (L.goalH * 0.40);
+      var ex = (first.x - kp.x) / (L.goalW * (0.11 + 0.02 * (1 - skill)));
+      var ey = (first.y - kp.y) / (L.goalH * 0.36);
       if (ex * ex + ey * ey < 1) first.event = 'save';
     }
     S.outcome = first;
@@ -931,7 +963,8 @@ window.Scene = (function () {
   function keeperAt(t) {
     var k = S.keeper;
     var move = Math.max(0, t - k.reaction);
-    var dx = clamp(k.targetX - k.x0, -k.maxSpeed * move, k.maxSpeed * move);
+    var cap = L.goalW * 0.46;
+    var dx = clamp(clamp(k.targetX - k.x0, -cap, cap), -k.maxSpeed * move, k.maxSpeed * move);
     var prog = Math.abs(dx) / Math.max(1, Math.abs(k.targetX - k.x0));
     var ky = lerp(L.goalBottom - L.goalH * 0.42, k.targetY, 0.55 * prog);
     return { x: k.x0 + dx, y: ky, prog: prog };
@@ -1211,6 +1244,10 @@ window.Scene = (function () {
       v: 1, name: name, pos: pos, diff: diff,
       div: 3, myIdx: myIdx,
       league: newLeague(3, myIdx, 42),
+      money: 0,
+      contract: { wage: 4, years: 2 },
+      rel: { coach: 55, fans: 50, press: 50 },
+      offers: [],
       player: {
         xp: 0, level: 1, pts: 0,
         skills: { power: 1, accuracy: 1, curve: 1 },
@@ -1421,6 +1458,17 @@ window.Scene = (function () {
       s.player.level++;
       s.player.pts++;
     }
+    // wage + relationships
+    s.money += s.contract.wage;
+    var relD = { coach: 0, fans: 0, press: 0 };
+    if (rating >= 7.4) { relD.coach += 7; relD.fans += 6; }
+    else if (rating >= 6.8) { relD.coach += 3; relD.fans += 2; }
+    else if (rating < 6.2) { relD.coach -= 8; relD.fans -= 7; }
+    if (M.myGoals >= 2) relD.fans += 5;
+    s.rel.coach = clamp(s.rel.coach + relD.coach, 0, 100);
+    s.rel.fans = clamp(s.rel.fans + relD.fans, 0, 100);
+    G.pendingPress = Math.random() < 0.6;
+
     // league
     var myScore = M.myGoals + M.mateGoals, oppScore = M.oppGoals;
     applyResult(s.myIdx, M.opp.i, myScore, oppScore);
@@ -1449,7 +1497,20 @@ window.Scene = (function () {
       d.innerHTML = '<span>' + it.title + '</span><b class="' + (it.ok ? 'ok' : 'bad') + '">' + it.text + '</b>';
       list.appendChild(d);
     });
-    $('resXp').textContent = '+' + toAr(xp);
+    var relTxt = [];
+    if (relD.coach) relTxt.push('الكوتش ' + (relD.coach > 0 ? '+' : '') + toAr(relD.coach));
+    if (relD.fans) relTxt.push('الجمهور ' + (relD.fans > 0 ? '+' : '') + toAr(relD.fans));
+    $('resXp').textContent = '+' + toAr(xp) + ' خبرة';
+    if (relTxt.length) {
+      var d0 = document.createElement('div');
+      d0.className = 'it';
+      d0.innerHTML = '<span>العلاقات</span><b class="neu">' + relTxt.join(' · ') + '</b>';
+      list.appendChild(d0);
+    }
+    var d1 = document.createElement('div');
+    d1.className = 'it';
+    d1.innerHTML = '<span>المرتب</span><b class="ok">+' + toAr(s.contract.wage) + ' ألف</b>';
+    list.appendChild(d1);
     $('resPts').textContent = '+' + toAr(pts);
     show('s-result');
   }
@@ -1491,6 +1552,15 @@ window.Scene = (function () {
     var avg = s.player.season.apps ? s.player.season.ratingSum / s.player.season.apps : 0;
     $('stAvg').textContent = avg ? n1(avg) : '—';
     $('btnTrain').textContent = s.player.pts > 0 ? 'عندك ' + toAr(s.player.pts) + ' نقطة مهارة' : 'التمرين';
+    $('hubMoney').textContent = toAr(s.money) + ' ألف';
+    $('hubContract').textContent = toAr(s.contract.wage) + ' ألف/ماتش · ' + toAr(s.contract.years) + ' مواسم';
+    ['coach', 'fans', 'press'].forEach(function (k) {
+      var v = Math.round(s.rel[k]);
+      var el = $('rel' + k.charAt(0).toUpperCase() + k.slice(1));
+      var lb = $('rel' + k.charAt(0).toUpperCase() + k.slice(1) + 'Val');
+      if (el) el.style.width = v + '%';
+      if (lb) lb.textContent = toAr(v);
+    });
     show('s-hub');
   }
 
@@ -1556,6 +1626,7 @@ window.Scene = (function () {
       ? 'المركز ' + toAr(pos) + ' — رايحين ' + DIV_NAME[s.div - 1] + ' الموسم الجاي'
       : 'المركز ' + toAr(pos) + ' — كمل في ' + DIV_NAME[s.div];
     G.pendingPromo = promoted;
+    buildOffers(avg, pos, promoted);
     show('s-season');
   }
 
@@ -1567,7 +1638,110 @@ window.Scene = (function () {
     var strength = Math.round(rnd(42, 52) + (3 - s.div) * 8);
     s.league = newLeague(s.div, myIdx, strength);
     s.player.season = { apps: 0, goals: 0, ratingSum: 0, motm: 0 };
+    s.contract.years = Math.max(0, s.contract.years - 1);
     G.pendingPromo = false;
+    save();
+    renderHub();
+  }
+
+  /* ---------------- stage 2: market ---------------- */
+  var PRESS = [
+    { q: 'المدرب قال إنك لسه محتاج تشتغل على نفسك. ردك؟', a: '«معاه حق، وهشتغل»', b: '«أنا جاهز ومستني فرصتي»',
+      da: { coach: 6, press: -2 }, db: { coach: -3, press: 5, fans: 3 } },
+    { q: 'الجمهور زعلان من آخر ماتش. هتقولهم إيه؟', a: '«أنا معاهم وهعوض»', b: '«الكورة كده، ومش كل يوم بتيجي»',
+      da: { fans: 6, press: 2 }, db: { fans: -5, press: 4 } },
+    { q: 'فيه كلام إن نادي أكبر بيسأل عليك. تأكد؟', a: '«مركز مع ناديي»', b: '«أي لاعب يتمنى التطور»',
+      da: { coach: 4, press: -1 }, db: { fans: 2, press: 5, coach: -2 } }
+  ];
+
+  function buildOffers(avg, pos, promoted) {
+    var s = G.s, offers = [];
+    var base = s.contract.wage;
+    if (avg >= 7.2 && s.player.season.goals >= 5) {
+      var better = Math.min(1, s.div - 1);
+      offers.push({
+        club: CLUBS[better][(Math.random() * 8) | 0],
+        div: better, wage: Math.round(base * (1.6 + Math.random() * 0.6)),
+        years: 3, role: 'أساسي', strength: Math.round(rnd(50, 62) + (3 - better) * 6), kind: 'انتقال'
+      });
+      if (avg >= 8) {
+        offers.push({
+          club: CLUBS[better][(Math.random() * 8) | 0],
+          div: better, wage: Math.round(base * (2 + Math.random() * 0.8)),
+          years: 4, role: 'نجم الفريق', strength: Math.round(rnd(58, 70) + (3 - better) * 6), kind: 'انتقال'
+        });
+      }
+    } else if (avg < 6.4) {
+      offers.push({
+        club: CLUBS[Math.min(3, s.div + 1)][(Math.random() * 8) | 0],
+        div: Math.min(3, s.div + 1), wage: Math.max(3, Math.round(base * 0.8)),
+        years: 1, role: 'إعارة — هتلعب أساسي', strength: Math.round(rnd(36, 46)), kind: 'إعارة'
+      });
+    }
+    if (s.contract.years <= 1) {
+      offers.push({
+        club: myTeam().name, div: s.div, wage: Math.round(base * 1.25),
+        years: 3, role: 'تجديد', strength: myTeam().str, kind: 'تجديد'
+      });
+    }
+    s.offers = offers;
+    G.pendingFreeAgent = s.contract.years <= 0 && offers.length === 0;
+  }
+
+  function renderOffers() {
+    var s = G.s;
+    var list = $('offersList');
+    list.innerHTML = '';
+    $('offersSub').textContent = s.offers.length
+      ? 'اختار عرضك للموسم الجاي. العقد بيحدد مرتبك وعدد المواسم.'
+      : 'مفيش عروض الموسم ده. هتكمل مع ناديك.';
+    s.offers.forEach(function (o, i) {
+      var d = document.createElement('div');
+      d.className = 'card';
+      d.innerHTML = '<div class="row between"><div><div class="h2">' + o.club + '</div>' +
+        '<div class="tiny">' + DIV_NAME[o.div] + ' · ' + o.kind + ' · ' + o.role + '</div></div>' +
+        '<div class="pill gold">' + toAr(o.wage) + ' ألف</div></div>' +
+        '<div class="tiny" style="margin-top:8px">' + toAr(o.years) + ' مواسم</div>' +
+        '<button class="btn" style="margin-top:12px" data-offer="' + i + '">أوافق</button>';
+      list.appendChild(d);
+    });
+    var btns = list.querySelectorAll('[data-offer]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].onclick = function () { acceptOffer(+this.dataset.offer); };
+    }
+    show('s-offers');
+  }
+
+  function acceptOffer(i) {
+    var s = G.s, o = s.offers[i];
+    if (!o) return;
+    if (o.kind !== 'تجديد') {
+      var idx = -1;
+      for (var k = 0; k < 8; k++) if (CLUBS[o.div][k] === o.club) idx = k;
+      if (idx >= 0) s.myIdx = idx;
+      s.div = o.div;
+    }
+    s.contract = { wage: o.wage, years: o.years };
+    s.offers = [];
+    save();
+    nextSeason();
+  }
+
+  function showPress() {
+    var q = PRESS[(Math.random() * PRESS.length) | 0];
+    G.press = q;
+    $('pressQ').textContent = q.q;
+    $('pressA').textContent = q.a;
+    $('pressB').textContent = q.b;
+    $('pressModal').style.display = 'flex';
+  }
+
+  function answerPress(which) {
+    var q = G.press; if (!q) return;
+    var d = which === 'a' ? q.da : q.db;
+    Object.keys(d).forEach(function (k) { G.s.rel[k] = clamp(G.s.rel[k] + d[k], 0, 100); });
+    G.pendingPress = false;
+    $('pressModal').style.display = 'none';
     save();
     renderHub();
   }
@@ -1629,9 +1803,16 @@ window.Scene = (function () {
 
     $('btnResNext').onclick = function () {
       if (G.s.league.round >= G.s.league.fixtures.length) endSeason();
+      else if (G.pendingPress) { G.pendingPress = false; showPress(); }
       else renderHub();
     };
-    $('btnSeasonNext').onclick = function () { nextSeason(); };
+    $('pressA').onclick = function () { answerPress('a'); };
+    $('pressB').onclick = function () { answerPress('b'); };
+    $('btnOffersSkip').onclick = function () { G.s.offers = []; nextSeason(); };
+    $('btnSeasonNext').onclick = function () {
+      if (G.s.offers && G.s.offers.length) { renderOffers(); return; }
+      nextSeason();
+    };
   }
 
   window.addEventListener('error', function (e) {
@@ -1647,9 +1828,11 @@ window.Scene = (function () {
     if (mode === 'hub') { renderHub(); return false; }
     if (mode === 'table') { renderTable(); return false; }
     if (mode === 'train') { G.s.player.pts = 3; renderTrain(); return false; }
-    if (mode === 'result') {
-      G.s.player.season.goals = 4; G.s.player.season.apps = 3; G.s.player.season.ratingSum = 21.4;
-      G.s.league.round = 6; endSeason(); return false;
+    if (mode === 'result' || mode === 'offers') {
+      G.s.player.season.goals = 8; G.s.player.season.apps = 7; G.s.player.season.ratingSum = 56;
+      G.s.league.round = 6; endSeason();
+      if (mode === 'offers') renderOffers();
+      return false;
     }
     if (mode === 'create') { show('s-create'); return false; }
     if (mode === 'stats') {
@@ -1657,12 +1840,12 @@ window.Scene = (function () {
       G.s.diff = dm;
       var sc0 = { kind: 'shot', ball: { u: 0.5, v: 0.80 }, keeperX: 0.05, keeperSkill: 0.5, players: [] };
       var goals = 0, saves = 0, other = 0, i, k;
-      for (i = 0; i < 80; i++) {
+      for (i = 0; i < 160; i++) {
         Scene.start(toScene(sc0), function () {});
         var w = window.innerWidth, h = window.innerHeight;
         var sgn = Math.random() < 0.5 ? -1 : 1;
-        var tx = w * 0.5 + sgn * (w * 0.30 + Math.random() * w * 0.07);
-        var ty = h * 0.355 + Math.random() * h * 0.06;
+        var tx = w * 0.5 + sgn * (Math.random() * w * 0.40);
+        var ty = h * 0.335 + Math.random() * h * 0.115;
         var pts = [];
         for (k = 0; k <= 16; k++) {
           var tt = k / 16;
