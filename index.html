@@ -1841,7 +1841,15 @@ window.Scene = (function () {
     M.minute = sc.minute;
     // apply background goals up to this minute
     while (M.evIdx < M.events.length && M.events[M.evIdx].min <= sc.minute) {
-      if (M.events[M.evIdx].side === 'mate') M.mateGoals++; else M.oppGoals++;
+      if (M.events[M.evIdx].side === 'mate') {
+        M.mateGoals++;
+        banner('هدف لزميلك!', '#8df0b8');
+        try { Scene.sfx.crowdSwell(0.11, 1.6); } catch (e) {}
+      } else {
+        M.oppGoals++;
+        banner('هدف للخصم', '#ff8d7a');
+        try { Scene.sfx.ooh(); } catch (e) {}
+      }
       M.evIdx++;
     }
     updateHud();
@@ -1910,6 +1918,11 @@ window.Scene = (function () {
     var r = judge(sc, o);
     M.log.push({ title: sc.title, text: r.text, ok: r.ok, delta: r.delta });
     M.rating = clamp(M.rating + r.delta, 4.0, 10.0);
+    var rt = $('mRating');
+    if (rt) {
+      rt.style.color = r.delta > 0 ? '#8df0b8' : '#ff8d7a';
+      setTimeout(function () { rt.style.color = ''; }, 900);
+    }
     if (r.ok && (sc.kind === 'shot' || sc.kind === 'penalty' || sc.kind === 'freekick' || sc.kind === '1v1')) {
       M.myGoals++;
     }
