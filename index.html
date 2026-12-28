@@ -2575,6 +2575,11 @@ window.Scene = (function () {
       G.s.player.career = { apps: 210, goals: 88, ratingSum: 1520, motm: 26 };
       G.s.career = { caps: 14, intGoals: 6 }; G.s.totalEarned = 640;
       G.s.honours = ['بطل القسم الثالث (م1)', 'بطل القسم الثاني (م4)', 'صعود لـ الدوري الممتاز (م6)'];
+      G.s.history = [
+        { season: 8, club: 'الهلال الأحمر', div: 1, pos: 2, goals: 18, apps: 26, avg: 7.4, motm: 5, title: '' },
+        { season: 7, club: 'اتحاد النيل', div: 2, pos: 1, goals: 24, apps: 26, avg: 7.8, motm: 7, title: 'بطل' },
+        { season: 6, club: 'اتحاد النيل', div: 2, pos: 4, goals: 12, apps: 24, avg: 6.9, motm: 2, title: '' }
+      ];
       renderRecords(); return false;
     }
     if (mode === 'retire') {
