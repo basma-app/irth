@@ -370,6 +370,11 @@ input:focus{outline:none;border-color:#2fbf71}
       background:rgba(6,14,11,.75);border-radius:99px;overflow:hidden;z-index:54;border:1px solid rgba(47,191,113,.25)}
     #mTimer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8df0b8,#2fbf71);
       transition:width .08s linear}
+    #mPoss{position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:54;font-size:10.5px;font-weight:800;
+      color:#8ba0b3;background:rgba(6,14,11,.7);padding:3px 9px;border-radius:99px;pointer-events:none}
+    #mCut{position:fixed;inset:0;background:#04090b;opacity:0;pointer-events:none;z-index:57}
+    #mCut.on{animation:mcut .26s ease-out}
+    @keyframes mcut{0%{opacity:.92}100%{opacity:0}}
     .scoreboard{min-width:230px}
     .sbrow{display:flex;align-items:center;gap:8px;justify-content:center}
     .sbrow span{font-size:10px;font-weight:800;color:#9fb4c4;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -407,6 +412,8 @@ input:focus{outline:none;border-color:#2fbf71}
       </div>
     </div>
     <div id="mTimer" style="display:none"><i></i></div>
+    <div id="mPoss"></div>
+    <div id="mCut"></div>
     <div class="objective"><span class="line" id="mObj">ارسم خط من الكورة</span></div>
     <div class="banner" id="mBanner"><div></div></div>
   </section>
@@ -1924,6 +1931,8 @@ window.Scene = (function () {
     var me = M.myGoals + M.mateGoals;
     if (G.s.matchMode === 'flow') {
       tickMinute(sc.minute);
+      var pc = $('mPoss');
+      if (pc) pc.textContent = 'فرصة ' + toAr(M.idx + 1) + ' من ' + toAr(M.scs.length);
       if (M.idx === 6 && !M.half) {
         M.half = true;
         banner('نهاية الشوط الأول', '#ffd479');
@@ -1948,6 +1957,12 @@ window.Scene = (function () {
   function kickOff(sc) {
     $('mObj').textContent = sc.hint;
     comm(commFor(sc));
+    var cut = $('mCut');
+    if (cut && G.s && G.s.matchMode === 'flow') {
+      cut.classList.remove('on');
+      void cut.offsetWidth;
+      cut.classList.add('on');
+    }
     Scene.start(toScene(sc), onScenarioDone);
   }
 
