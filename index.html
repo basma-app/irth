@@ -2223,7 +2223,7 @@ window.Scene = (function () {
     if (s.contract.years >= 1) {
       offers.push({
         club: myTeam().name, div: s.div, wage: Math.round(base * 1.25),
-        years: 3, role: 'تجديد', strength: myTeam().str, kind: 'تجديد'
+        years: 3, role: 'مع ناديك الحالي', strength: myTeam().str, kind: 'تجديد'
       });
     }
     if (s.contract.years <= 0 && offers.length === 0) {
@@ -2233,7 +2233,7 @@ window.Scene = (function () {
         offers.push({
           club: CLUBS[tier][(Math.random() * 8) | 0], div: tier,
           wage: Math.max(3, Math.round(base * (0.8 + avg / 20))),
-          years: 2, role: 'لاعب حر', strength: Math.round(rnd(42, 58)), kind: 'لاعب حر'
+          years: 2, role: 'من غير نادي', strength: Math.round(rnd(42, 58)), kind: 'لاعب حر'
         });
       }
       s.freeAgent = true;
