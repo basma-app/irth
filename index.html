@@ -1884,8 +1884,8 @@ window.Scene = (function () {
     s.rel.fans = clamp(s.rel.fans + relD.fans, 0, 100);
     G.pendingPress = Math.random() < 0.6;
     pushNews(M.myGoals >= 2
-      ? ('هدفين في ماتش واحد مع ' + me.name + ' — الجمهور بيدعي لك')
-      : (rating >= 7.6 ? ('رجل الماتش في ماتش ' + me.name)
+      ? ('هدفين في ماتش واحد مع ' + M.me.name + ' — الجمهور بيدعي لك')
+      : (rating >= 7.6 ? ('رجل الماتش في ماتش ' + M.me.name)
         : (rating < 6.2 ? ('أداء باهت منك ضد ' + M.opp.name + ' — الكوتش مش مبسوط')
           : ('ماتش عادي ضد ' + M.opp.name))),
       rating >= 7.6 ? 'ok' : (rating < 6.2 ? 'bad' : 'neu'));
