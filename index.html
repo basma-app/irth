@@ -936,23 +936,23 @@ window.Scene = (function () {
     var skill = S.keeper.skill;
     var halfW = L.goalW / 2;
     var side = (first.x >= L.cx) ? 1 : -1;
-    var guessRight = Math.random() < (0.28 + 0.32 * skill);   // 0.28 easy .. 0.70 hard
+    var guessRight = Math.random() < (0.40 + 0.42 * skill);   // 0.28 easy .. 0.70 hard
     var guessSide = guessRight ? side : -side;
-    var err = L.goalW * (0.07 + 0.22 * (1 - skill));           // uncertainty band
+    var err = L.goalW * (0.05 + 0.18 * (1 - skill));           // uncertainty band
     S.keeper.targetX = clamp(
       L.cx + guessSide * halfW * (0.45 + 0.40 * Math.random()) + rnd(-err, err),
       L.cx - halfW * 0.66, L.cx + halfW * 0.66);
     S.keeper.targetY = guessRight
       ? first.y + rnd(-1, 1) * L.goalH * 0.22
       : L.goalBottom - L.goalH * 0.45;
-    S.keeper.reaction = 0.13 + (1 - skill) * 0.10;
-    S.keeper.maxSpeed = L.goalW * (0.62 + 0.58 * skill);
+    S.keeper.reaction = 0.17 + (1 - skill) * 0.10;
+    S.keeper.maxSpeed = L.goalW * (0.75 + 0.65 * skill);
 
     if (first.event === 'goal') {
       var t = first.s / S.speed;
       var kp = keeperAt(t);
-      var ex = (first.x - kp.x) / (L.goalW * (0.11 + 0.02 * (1 - skill)));
-      var ey = (first.y - kp.y) / (L.goalH * 0.36);
+      var ex = (first.x - kp.x) / (L.goalW * (0.125 + 0.02 * (1 - skill)));
+      var ey = (first.y - kp.y) / (L.goalH * 0.385);
       if (ex * ex + ey * ey < 1) first.event = 'save';
     }
     S.outcome = first;
@@ -963,7 +963,7 @@ window.Scene = (function () {
   function keeperAt(t) {
     var k = S.keeper;
     var move = Math.max(0, t - k.reaction);
-    var cap = L.goalW * 0.46;
+    var cap = L.goalW * 0.52;
     var dx = clamp(clamp(k.targetX - k.x0, -cap, cap), -k.maxSpeed * move, k.maxSpeed * move);
     var prog = Math.abs(dx) / Math.max(1, Math.abs(k.targetX - k.x0));
     var ky = lerp(L.goalBottom - L.goalH * 0.42, k.targetY, 0.55 * prog);
