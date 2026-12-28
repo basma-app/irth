@@ -483,6 +483,10 @@ input:focus{outline:none;border-color:#2fbf71}
       <div class="h2" style="margin-bottom:8px">الألقاب</div>
       <div class="tiny" id="recHonours">—</div>
     </div>
+    <div class="card">
+      <div class="h2" style="margin-bottom:8px">سجل المواسم</div>
+      <div class="list" id="recHistory"></div>
+    </div>
     <button class="btn alt" id="btnRecordsBack">رجوع</button>
   </section>
 
@@ -1980,6 +1984,13 @@ window.Scene = (function () {
       row('منتخب مصر', toAr(s.career.caps) + ' ماتش · ' + toAr(s.career.intGoals) + ' هدف');
     }
     s.retirePending = s.age >= 35;
+    if (!s.history) s.history = [];
+    s.history.push({
+      season: s.seasonNo || 1, club: myTeam().name, div: s.div, pos: pos,
+      goals: s.player.season.goals, apps: s.player.season.apps,
+      avg: avg ? Math.round(avg * 10) / 10 : 0, motm: s.player.season.motm,
+      title: pos === 1 ? 'بطل' : (promoted ? 'صعود' : '')
+    });
     $('seIcon').textContent = promoted ? '🏆' : (pos <= 4 ? '📈' : '😐');
     $('seTitle').textContent = promoted ? 'صعدت!' : 'نهاية الموسم';
     $('seSub').textContent = promoted
@@ -2314,6 +2325,22 @@ window.Scene = (function () {
     row('فلوس كسبتها', toAr(Math.round(s.totalEarned || 0)) + ' ألف');
     row('رصيدك', toAr(Math.round(s.money || 0)) + ' ألف');
     $('recHonours').textContent = (s.honours && s.honours.length) ? s.honours.join(' · ') : 'لسه مفيش ألقاب — أول بطولة جاية.';
+    var hist = $('recHistory');
+    if (hist) {
+      hist.innerHTML = '';
+      var rows = (s.history || []).slice(-8).reverse();
+      if (!rows.length) {
+        hist.innerHTML = '<div class="tiny">لسه مخلصتش موسم. أول موسم بيتسجل هنا.</div>';
+      } else {
+        rows.forEach(function (h) {
+          var d = document.createElement('div');
+          d.className = 'it';
+          d.innerHTML = '<span>موسم ' + toAr(h.season) + ' · ' + h.club + ' · ' + DIV_NAME[h.div] + '</span>' +
+            '<b>' + toAr(h.pos) + ' · ' + toAr(h.goals) + ' هدف · ' + n1(h.avg) + (h.title ? ' · ' + h.title : '') + '</b>';
+          hist.appendChild(d);
+        });
+      }
+    }
     show('s-records');
   }
 
