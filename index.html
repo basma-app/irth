@@ -365,11 +365,25 @@ input:focus{outline:none;border-color:#2fbf71}
       font-size:13.5px;font-weight:800;color:#d7e8dd;opacity:0;transform:translateY(8px);
       transition:opacity .25s ease,transform .25s ease;pointer-events:none;text-align:center}
     #mComm.show{opacity:1;transform:translateY(0)}
+    #mGoal{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      background:radial-gradient(circle at 50% 45%,rgba(10,40,24,.55),rgba(2,8,5,.90));opacity:0;pointer-events:none;
+      transition:opacity .18s ease}
+    #mGoal.show{opacity:1}
+    #mGoalWord{font-size:56px;font-weight:900;color:#8df0b8;letter-spacing:1px;
+      text-shadow:0 0 30px rgba(47,191,113,.65),0 10px 40px rgba(0,0,0,.7);transform:scale(.9);transition:transform .25s cubic-bezier(.2,1.4,.4,1)}
+    #mGoal.show #mGoalWord{transform:scale(1)}
+    #mGoalWho{margin-top:6px;font-size:20px;font-weight:900;color:#eafff3}
+    #mGoalLine{margin-top:8px;font-size:14px;font-weight:800;color:#9fb4c4}
   </style>
 
   <!-- ================= MATCH ================= -->
   <div id="mIntro"><div id="mIntroT">—</div><div id="mIntroS">—</div></div>
   <div id="mComm">—</div>
+  <div id="mGoal">
+    <div id="mGoalWord">جوووول</div>
+    <div id="mGoalWho">—</div>
+    <div id="mGoalLine"><span id="mGoalMin">—</span> · <span id="mGoalScore">—</span></div>
+  </div>
 
   <section id="s-match" class="screen">
     <canvas id="scene"></canvas>
@@ -1905,8 +1919,27 @@ window.Scene = (function () {
       ? (sc.kind === 'pass' || sc.kind === 'cross' ? 'باص مظبوط — الدفاع اتفتح' : 'جوووول! الجمهور ولع')
       : (o.event === 'save' ? 'الحارس طلعها! جمهور الخصم بيتنفس'
         : (o.event === 'block' ? 'اتصدت من المدافع' : 'بره! فرصة ضاعت')));
+    var isGoal = r.ok && (sc.kind === 'shot' || sc.kind === 'penalty' || sc.kind === 'freekick' || sc.kind === '1v1');
     M.idx++;
-    setTimeout(nextScenario, 1000);
+    if (isGoal) {
+      showGoalCard(M);
+      setTimeout(nextScenario, 1700);
+    } else {
+      setTimeout(nextScenario, 1000);
+    }
+  }
+
+  function showGoalCard(M) {
+    var el = $('mGoal');
+    if (!el) return;
+    $('mGoalScore').textContent = toAr(M.myGoals + M.mateGoals) + ' - ' + toAr(M.oppGoals);
+    $('mGoalMin').textContent = 'الدقيقة ' + toAr(M.minute);
+    $('mGoalWho').textContent = G.s.name;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    try { Scene.sfx.roar(); } catch (e) {}
+    setTimeout(function () { el.classList.remove('show'); }, 1500);
   }
 
   function judge(sc, o) {
@@ -2096,7 +2129,9 @@ window.Scene = (function () {
       toAr(wageIn + goalIn + motmIn - livingOut) + ' ألف</b>';
     list.appendChild(d1);
     $('resPts').textContent = '+' + toAr(pts);
-    show('s-result');
+    showIntro('نهاية الماتش', (myScore > oppScore ? 'كسبت ' : myScore === oppScore ? 'تعادل ' : 'خسرت ') +
+      toAr(myScore) + ' - ' + toAr(oppScore), myScore > oppScore ? '#8df0b8' : (myScore === oppScore ? '#ffd479' : '#ff8d7a'),
+      function () { show('s-result'); });
   }
 
   function applyResult(ai, bi, ga, gb) {
