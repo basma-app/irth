@@ -1856,10 +1856,18 @@ window.Scene = (function () {
     var me = myTeam();
     var scs = pickScenarios(G.s.pos, G.s.diff);
     if (G.s.matchMode === 'flow') {
-      var more = pickScenarios(G.s.pos, G.s.diff);
-      scs = scs.concat(more).slice(0, 12);
-      var mins = [3, 9, 15, 22, 29, 36, 44, 51, 58, 65, 72, 80];
-      scs.forEach(function (c, i) { c.minute = mins[i] || 80; });
+      var all = pickScenarios(G.s.pos, G.s.diff).concat(pickScenarios(G.s.pos, G.diff));
+      var build = all.filter(function (c) { return c.kind === 'pass' || c.kind === 'cross'; });
+      var finish = all.filter(function (c) { return c.kind !== 'pass' && c.kind !== 'cross'; });
+      var seq = [];
+      while (seq.length < 10 && (build.length || finish.length)) {
+        if (build.length) seq.push(build.shift());
+        if (finish.length) seq.push(finish.shift());
+        if (build.length && seq.length < 9) seq.push(build.shift());
+      }
+      scs = seq.slice(0, 10);
+      var mins = [3, 11, 18, 26, 33, 41, 49, 57, 66, 76];
+      scs.forEach(function (c, i) { c.minute = mins[i] || 76; });
     }
     // an unhappy coach picks you less: one fewer moment in the match
     if (G.s.rel.coach < 35 && scs.length > 3) scs = scs.slice(0, scs.length - 1);
@@ -1930,6 +1938,11 @@ window.Scene = (function () {
     updateHud();
     var me = M.myGoals + M.mateGoals;
     if (G.s.matchMode === 'flow') {
+      if (M.lastOk && M.lastKind && (M.lastKind === 'pass' || M.lastKind === 'cross') &&
+          sc.kind !== 'pass' && sc.kind !== 'cross' && sc.ball) {
+        sc.ball = { u: sc.ball.u, v: Math.max(0.60, sc.ball.v - 0.07) };
+        sc.hint = 'الهجمة ماشية — حطها في الشبكة';
+      }
       tickMinute(sc.minute);
       var pc = $('mPoss');
       if (pc) pc.textContent = 'فرصة ' + toAr(M.idx + 1) + ' من ' + toAr(M.scs.length);
@@ -2031,6 +2044,8 @@ window.Scene = (function () {
       ? (sc.kind === 'pass' || sc.kind === 'cross' ? 'باص مظبوط — الدفاع اتفتح' : 'جوووول! الجمهور ولع')
       : (o.event === 'save' ? 'الحارس طلعها! جمهور الخصم بيتنفس'
         : (o.event === 'block' ? 'اتصدت من المدافع' : 'بره! فرصة ضاعت')));
+    M.lastOk = r.ok;
+    M.lastKind = sc.kind;
     var isGoal = r.ok && (sc.kind === 'shot' || sc.kind === 'penalty' || sc.kind === 'freekick' || sc.kind === '1v1');
     M.idx++;
     if (isGoal) {
