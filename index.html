@@ -185,6 +185,7 @@ input:focus{outline:none;border-color:#2fbf71}
         </div>
       </div>
       <div class="row" style="gap:8px;align-items:center">
+        <button class="pill" id="btnMode" style="border:0;font-family:inherit;cursor:pointer;padding:8px 10px">ماتش سايل</button>
         <button class="pill" id="btnSound" style="border:0;font-family:inherit;cursor:pointer;padding:8px 10px">🔊</button>
         <div class="pill gold" id="hubLevel">مستوى ١</div>
       </div>
@@ -365,9 +366,13 @@ input:focus{outline:none;border-color:#2fbf71}
       font-size:13.5px;font-weight:800;color:#d7e8dd;opacity:0;transform:translateY(8px);
       transition:opacity .25s ease,transform .25s ease;pointer-events:none;text-align:center}
     #mComm.show{opacity:1;transform:translateY(0)}
-    .scoreboard{min-width:210px}
-    .sbrow{display:flex;align-items:center;gap:10px;justify-content:center}
-    .sbrow span{font-size:11px;font-weight:800;color:#9fb4c4;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #mTimer{position:fixed;top:74px;left:50%;transform:translateX(-50%);width:58%;max-width:260px;height:5px;
+      background:rgba(6,14,11,.75);border-radius:99px;overflow:hidden;z-index:54;border:1px solid rgba(47,191,113,.25)}
+    #mTimer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8df0b8,#2fbf71);
+      transition:width .08s linear}
+    .scoreboard{min-width:230px}
+    .sbrow{display:flex;align-items:center;gap:8px;justify-content:center}
+    .sbrow span{font-size:10px;font-weight:800;color:#9fb4c4;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .sbrow b{font-size:20px;font-weight:900;color:#eafff3;letter-spacing:.5px}
     #mGoal{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;align-items:center;justify-content:center;
       background:radial-gradient(circle at 50% 45%,rgba(10,40,24,.55),rgba(2,8,5,.90));opacity:0;pointer-events:none;
@@ -401,6 +406,7 @@ input:focus{outline:none;border-color:#2fbf71}
         <div class="sub">تقييمك</div>
       </div>
     </div>
+    <div id="mTimer" style="display:none"><i></i></div>
     <div class="objective"><span class="line" id="mObj">ارسم خط من الكورة</span></div>
     <div class="banner" id="mBanner"><div></div></div>
   </section>
@@ -1602,6 +1608,7 @@ window.Scene = (function () {
       if (typeof s.life.car !== 'number') s.life.car = 0;
       if (typeof s.weather !== 'number') s.weather = 0;
       if (typeof s.shirt !== 'number') s.shirt = 10;
+      if (s.matchMode !== 'moments' && s.matchMode !== 'flow') s.matchMode = 'flow';
       if (!s.news) s.news = [];
       if (!s.drills) s.drills = {};
       if (!s.player.skills) s.player.skills = {};
@@ -1621,6 +1628,8 @@ window.Scene = (function () {
     if (window.Scene && Scene.sfx) Scene.sfx.on = soundOn();
     var b = $('btnSound');
     if (b) b.textContent = soundOn() ? '🔊' : '🔇';
+    var mb = $('btnMode');
+    if (mb) mb.textContent = (G.s && G.s.matchMode === 'flow') ? 'ماتش سايل' : 'لحظات';
   }
   function toggleSound() {
     try { localStorage.setItem(SOUND_KEY, soundOn() ? '0' : '1'); } catch (e) {}
@@ -1674,6 +1683,7 @@ window.Scene = (function () {
       calledUp: false,
       life: { house: 0, car: 0 },
       shirt: 10,
+      matchMode: 'flow',
       news: [],
       drills: {},
       weather: (Math.random() * WEATHER.length) | 0,
@@ -1787,11 +1797,63 @@ window.Scene = (function () {
   }
 
   /* ---------------- match ---------------- */
+  var possessIv = null, clockIv = null;
+
+  function stopTimers() {
+    if (possessIv) { clearInterval(possessIv); possessIv = null; }
+    if (clockIv) { clearInterval(clockIv); clockIv = null; }
+  }
+
+  function tickMinute(to) {
+    var el = $('mMin');
+    if (!el) return;
+    var M = G.M;
+    var from = M && typeof M.shownMin === 'number' ? M.shownMin : Math.max(0, to - 6);
+    var t0 = performance.now(), dur = 1100;
+    if (clockIv) { clearInterval(clockIv); clockIv = null; }
+    clockIv = setInterval(function () {
+      var k = Math.min(1, (performance.now() - t0) / dur);
+      var m = Math.round(from + (to - from) * k);
+      el.textContent = toAr(m) + "'";
+      if (k >= 1) { clearInterval(clockIv); clockIv = null; }
+    }, 70);
+    if (M) M.shownMin = to;
+  }
+
+  function startPossessionTimer() {
+    if (possessIv) { clearInterval(possessIv); possessIv = null; }
+    var M = G.M, el = $('mTimer');
+    if (!M || M.train || (G.s && G.s.matchMode !== 'flow')) { if (el) el.style.display = 'none'; return; }
+    var total = 7200, t0 = performance.now();
+    if (el) { el.style.display = 'block'; el.firstElementChild.style.width = '100%'; }
+    possessIv = setInterval(function () {
+      if (!G.M || G.M !== M) { clearInterval(possessIv); possessIv = null; return; }
+      if (Scene.phase !== 'draw' && Scene.phase !== 'drawing') {
+        clearInterval(possessIv); possessIv = null;
+        if (el) el.firstElementChild.style.width = '0%';
+        return;
+      }
+      var left = 1 - (performance.now() - t0) / total;
+      if (el) el.firstElementChild.style.width = Math.max(0, left * 100) + '%';
+      if (left <= 0) {
+        clearInterval(possessIv); possessIv = null;
+        try { Scene.stop(); } catch (e) {}
+        onScenarioDone({ event: 'timeout' });
+      }
+    }, 80);
+  }
+
   function startMatch() {
     var opp = oppTeam();
     if (!opp) { endSeason(); return; }
     var me = myTeam();
     var scs = pickScenarios(G.s.pos, G.s.diff);
+    if (G.s.matchMode === 'flow') {
+      var more = pickScenarios(G.s.pos, G.s.diff);
+      scs = scs.concat(more).slice(0, 12);
+      var mins = [3, 9, 15, 22, 29, 36, 44, 51, 58, 65, 72, 80];
+      scs.forEach(function (c, i) { c.minute = mins[i] || 80; });
+    }
     // an unhappy coach picks you less: one fewer moment in the match
     if (G.s.rel.coach < 35 && scs.length > 3) scs = scs.slice(0, scs.length - 1);
     var mateGoals = pois(clamp(1.15 + (me.str - opp.str) / 45, 0.25, 2.6));
@@ -1860,6 +1922,19 @@ window.Scene = (function () {
     }
     updateHud();
     var me = M.myGoals + M.mateGoals;
+    if (G.s.matchMode === 'flow') {
+      tickMinute(sc.minute);
+      if (M.idx === 6 && !M.half) {
+        M.half = true;
+        banner('نهاية الشوط الأول', '#ffd479');
+        try { Scene.sfx.whistle(); } catch (e) {}
+      }
+      $('mObj').textContent = sc.hint;
+      comm(commFor(sc));
+      Scene.start(toScene(sc), onScenarioDone);
+      startPossessionTimer();
+      return;
+    }
     if (M.idx === 2 && !M.half) {
       M.half = true;
       showIntro('نهاية الشوط الأول', 'النتيجة ' + toAr(me) + ' - ' + toAr(M.oppGoals) + ' · ' + commFor(sc), '#ffd479', function () {
@@ -1920,8 +1995,11 @@ window.Scene = (function () {
   }
 
   function onScenarioDone(o) {
+    stopTimers();
     var M = G.M, sc = M.scs[M.idx];
     var r = judge(sc, o);
+    var scale = G.s.matchMode === 'flow' ? 0.55 : 1;
+    r.delta = Math.round(r.delta * scale * 100) / 100;
     M.log.push({ title: sc.title, text: r.text, ok: r.ok, delta: r.delta });
     M.rating = clamp(M.rating + r.delta, 4.0, 10.0);
     var rt = $('mRating');
@@ -1962,6 +2040,7 @@ window.Scene = (function () {
   }
 
   function judge(sc, o) {
+    if (o.event === 'timeout') return { ok: false, delta: -0.18, text: 'الوقت ضاع!' };
     if (sc.kind === 'pass' || sc.kind === 'cross') {
       if (o.event === 'block') return { ok: false, delta: -0.25, text: 'اتقطع!' };
       if (o.event === 'pass') return { ok: true, delta: sc.kind === 'cross' ? 0.35 : 0.25, text: 'باص مظبوط' };
@@ -2051,6 +2130,7 @@ window.Scene = (function () {
 
   function finishMatch() {
     var M = G.M, s = G.s;
+    stopTimers();
     try { Scene.sfx.longWhistle(); Scene.sfx.crowdOff(); } catch (e) {}
     if (M && M.train) { finishTraining(); return; }
     if (M && M.nation) { finishNation(); return; }
@@ -2874,7 +2954,7 @@ window.Scene = (function () {
      'btnTable', 'btnTableBack', 'btnResNext', 'btnSeasonNext', 'btnOffersSkip', 'pressA', 'pressB',
      'btnNation', 'btnRecords', 'btnRecordsBack', 'btnLife', 'btnLifeBack', 'btnKit', 'btnKitBack',
      'btnHouseUp', 'btnCarBuy', 'btnFk', 'btnKickoff', 'btnPmBack', 'btnRetireNew', 'btnDrill_fk', 'btnDrill_pen',
-     'btnDrill_cross', 'btnNews', 'btnNewsBack', 'btnSound', 'btnRestart'].forEach(function (id) {
+     'btnDrill_cross', 'btnNews', 'btnNewsBack', 'btnSound', 'btnRestart', 'btnMode', 'mTimer'].forEach(function (id) {
       if (!$(id)) {
         var b = document.createElement('button');
         b.id = id;
@@ -2921,6 +3001,12 @@ window.Scene = (function () {
     $('btnPmBack').onclick = function () { renderHub(); };
     $('btnKit').onclick = function () { renderKit(); };
     $('btnSound').onclick = function () { toggleSound(); };
+    $('btnMode').onclick = function () {
+      var s = G.s;
+      s.matchMode = (s.matchMode === 'flow') ? 'moments' : 'flow';
+      save();
+      renderHub();
+    };
     $('btnRestart').onclick = function () {
       if (confirm('تسييب المسيرة الحالية وتبدأ واحدة جديدة؟')) startOver();
     };
@@ -3005,6 +3091,11 @@ window.Scene = (function () {
       G.s.career = { caps: 6, intGoals: 3 }; G.s.totalEarned = 240;
       G.s.honours = ['بطل القسم الثاني (م2)', 'صعود لـ القسم الثاني (م1)'];
       renderHub(); return false;
+    }
+    if (mode === 'flow') {
+      G.s.matchMode = 'flow';
+      startMatch();
+      return false;
     }
     if (mode === 'prematch') { G.s.shirt = 9; showPrematch(); return false; }
     if (mode === 'kit') { G.s.shirt = 10; renderKit(); return false; }
