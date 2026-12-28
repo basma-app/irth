@@ -900,17 +900,27 @@ window.Scene = (function () {
       if (dd > S.target.r) first.event = 'passbad';
     }
 
-    var aim = first.x;
-    S.keeper.targetX = clamp(aim + rnd(-1, 1) * L.goalW * (0.22 - 0.15 * S.keeper.skill),
-      L.cx - L.goalW * 0.58, L.cx + L.goalW * 0.58);
-    S.keeper.targetY = first.y;
-    S.keeper.maxSpeed = L.goalW * (0.8 + 1.6 * S.keeper.skill);
+    // --- keeper: reads the shot late, guesses a side, and only roughly ---
+    var skill = S.keeper.skill;
+    var halfW = L.goalW / 2;
+    var side = (first.x >= L.cx) ? 1 : -1;
+    var guessRight = Math.random() < (0.30 + 0.36 * skill);   // 0.28 easy .. 0.70 hard
+    var guessSide = guessRight ? side : -side;
+    var err = L.goalW * (0.05 + 0.20 * (1 - skill));           // uncertainty band
+    S.keeper.targetX = clamp(
+      L.cx + guessSide * halfW * (0.45 + 0.40 * Math.random()) + rnd(-err, err),
+      L.cx - halfW * 0.66, L.cx + halfW * 0.66);
+    S.keeper.targetY = guessRight
+      ? first.y + rnd(-1, 1) * L.goalH * 0.22
+      : L.goalBottom - L.goalH * 0.45;
+    S.keeper.reaction = 0.10 + (1 - skill) * 0.10;
+    S.keeper.maxSpeed = L.goalW * (0.70 + 0.65 * skill);
 
     if (first.event === 'goal') {
       var t = first.s / S.speed;
       var kp = keeperAt(t);
-      var ex = (first.x - kp.x) / (L.goalW * (0.15 + 0.03 * (1 - S.keeper.skill)));
-      var ey = (first.y - kp.y) / (L.goalH * 0.46);
+      var ex = (first.x - kp.x) / (L.goalW * (0.125 + 0.03 * (1 - skill)));
+      var ey = (first.y - kp.y) / (L.goalH * 0.40);
       if (ex * ex + ey * ey < 1) first.event = 'save';
     }
     S.outcome = first;
@@ -1100,6 +1110,7 @@ window.Scene = (function () {
     sfx: Sfx,
     debugPath: function (pts) { S.path = pts; },
     debugLaunch: function () { launch(); },
+    debugOutcome: function () { return S.outcome ? S.outcome.event : null; },
     debugStep: function (sec) {
       var n = Math.round(sec / 0.016);
       for (var i = 0; i < n; i++) update(0.016, performance.now() + i * 16);
@@ -1131,9 +1142,9 @@ window.Scene = (function () {
   var DIV_NAME = { 3: 'القسم الثالث', 2: 'القسم الثاني', 1: 'الدوري الممتاز' };
   var POS_NAME = { ST: 'مهاجم', WG: 'جناح', AM: 'صانع ألعاب' };
   var DIFF = {
-    easy:   { keeper: 0.28, blk: 0.82, label: 'سهل' },
+    easy:   { keeper: 0.10, blk: 0.82, label: 'سهل' },
     normal: { keeper: 0.50, blk: 1.00, label: 'عادي' },
-    hard:   { keeper: 0.72, blk: 1.15, label: 'صعب' }
+    hard:   { keeper: 1.00, blk: 1.15, label: 'صعب' }
   };
 
   /* ---------------- state ---------------- */
@@ -1641,6 +1652,30 @@ window.Scene = (function () {
       G.s.league.round = 6; endSeason(); return false;
     }
     if (mode === 'create') { show('s-create'); return false; }
+    if (mode === 'stats') {
+      var dm = (location.search.match(/diff=([a-z]+)/) || [0, 'normal'])[1];
+      G.s.diff = dm;
+      var sc0 = { kind: 'shot', ball: { u: 0.5, v: 0.80 }, keeperX: 0.05, keeperSkill: 0.5, players: [] };
+      var goals = 0, saves = 0, other = 0, i, k;
+      for (i = 0; i < 80; i++) {
+        Scene.start(toScene(sc0), function () {});
+        var w = window.innerWidth, h = window.innerHeight;
+        var sgn = Math.random() < 0.5 ? -1 : 1;
+        var tx = w * 0.5 + sgn * (w * 0.30 + Math.random() * w * 0.07);
+        var ty = h * 0.355 + Math.random() * h * 0.06;
+        var pts = [];
+        for (k = 0; k <= 16; k++) {
+          var tt = k / 16;
+          pts.push({ x: w * 0.5 + (tx - w * 0.5) * tt, y: h * 0.80 - (h * 0.80 - ty) * tt });
+        }
+        Scene.debugPath(pts);
+        Scene.debugLaunch();
+        var ev = Scene.debugOutcome();
+        if (ev === 'goal') goals++; else if (ev === 'save') saves++; else other++;
+      }
+      document.title = 'goals=' + goals + ' saves=' + saves + ' other=' + other;
+      return false;
+    }
     if (mode === 'auto') {
       startMatch();
       var n = 0;
