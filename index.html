@@ -198,6 +198,15 @@ input:focus{outline:none;border-color:#2fbf71}
       <button class="btn" id="btnPlay">العب الماتش</button>
     </div>
 
+    <div class="card" id="nationCard" style="display:none">
+      <div class="row between" style="margin-bottom:10px">
+        <div class="h2">منتخب مصر 🇪🇬</div>
+        <div class="pill gold">اتصلوا بيك</div>
+      </div>
+      <div class="tiny" style="margin-bottom:12px">الكوتش اختارك لماتش ودّي. العب واثبت نفسك.</div>
+      <button class="btn" id="btnNation">العب ماتش المنتخب</button>
+    </div>
+
     <div class="stats" style="margin-bottom:12px">
       <div class="stat"><b id="stGoals">٠</b><span>أهداف</span></div>
       <div class="stat"><b id="stApps">٠</b><span>ماتشات</span></div>
@@ -218,7 +227,8 @@ input:focus{outline:none;border-color:#2fbf71}
     </div>
 
     <button class="btn alt" id="btnTrain" style="margin-bottom:10px">التمرين وتوزيع نقاط المهارة</button>
-    <button class="btn alt" id="btnTable">جدول الدوري</button>
+    <button class="btn alt" id="btnTable" style="margin-bottom:10px">جدول الدوري</button>
+    <button class="btn alt" id="btnRecords">سجلاتي</button>
   </section>
 
   <!-- ================= TRAIN ================= -->
@@ -324,6 +334,33 @@ input:focus{outline:none;border-color:#2fbf71}
     <p class="tiny" id="offersSub" style="margin-bottom:14px">—</p>
     <div id="offersList"></div>
     <button class="btn alt" id="btnOffersSkip" style="margin-top:4px">مفيش عرض عاجبني</button>
+  </section>
+
+  <!-- ================= RECORDS ================= -->
+  <section id="s-records" class="screen">
+    <div class="h1" style="margin-bottom:4px">سجلاتي</div>
+    <p class="tiny" style="margin-bottom:14px">كل أرقام مسيرتك من أول ماتش.</p>
+    <div class="card">
+      <div class="list" id="recList"></div>
+    </div>
+    <div class="card">
+      <div class="h2" style="margin-bottom:8px">الألقاب</div>
+      <div class="tiny" id="recHonours">—</div>
+    </div>
+    <button class="btn alt" id="btnRecordsBack">رجوع</button>
+  </section>
+
+  <!-- ================= RETIRE ================= -->
+  <section id="s-retire" class="screen">
+    <div class="brand" style="padding-top:6vh">
+      <div class="logo">🏅</div>
+      <h1 id="retTitle" style="font-size:30px">اعتزلت اللعب</h1>
+      <p id="retSub" style="margin-top:10px">—</p>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="list" id="retList"></div>
+    </div>
+    <button class="btn" id="btnRetireNew">ابدأ مسيرة جديدة</button>
   </section>
 
 </div>
@@ -1220,6 +1257,14 @@ window.Scene = (function () {
       if (!raw) return null;
       var s = JSON.parse(raw);
       if (!s || !s.v) return null;
+      if (!s.career) s.career = { caps: 0, intGoals: 0 };
+      if (typeof s.career.caps !== 'number') s.career.caps = 0;
+      if (typeof s.career.intGoals !== 'number') s.career.intGoals = 0;
+      if (!s.honours) s.honours = [];
+      if (typeof s.seasonNo !== 'number') s.seasonNo = 1;
+      if (typeof s.totalEarned !== 'number') s.totalEarned = 0;
+      if (typeof s.age !== 'number') s.age = 18;
+      if (typeof s.calledUp !== 'boolean') s.calledUp = false;
       return s;
     } catch (e) { return null; }
   }
@@ -1265,6 +1310,10 @@ window.Scene = (function () {
       loan: null,
       freeAgent: false,
       age: 18,
+      seasonNo: 1,
+      honours: [],
+      totalEarned: 0,
+      calledUp: false,
       career: { caps: 0, intGoals: 0 },
       rel: { coach: 55, fans: 50, press: 50 },
       offers: [],
@@ -1460,8 +1509,83 @@ window.Scene = (function () {
     return { ok: false, delta: -0.2, text: 'برّا' };
   }
 
+  /* ---------------- national team ---------------- */
+  var NATIONS = ['المغرب', 'تونس', 'الجزائر', 'السنغال', 'نيجيريا', 'غانا', 'كوت ديفوار', 'السعودية'];
+
+  function startNationMatch() {
+    var s = G.s;
+    var oppName = NATIONS[(Math.random() * NATIONS.length) | 0];
+    var opp = { name: 'منتخب ' + oppName, str: 62, i: -1, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
+    var me = { name: 'منتخب مصر', str: 64 };
+    var scs = pickScenarios(s.pos, s.diff).slice(0, 3);
+    var events = [], i;
+    var mateGoals = pois(1.1), oppGoals = pois(1.25);
+    for (i = 0; i < mateGoals; i++) events.push({ min: Math.round(rnd(5, 88)), side: 'mate' });
+    for (i = 0; i < oppGoals; i++) events.push({ min: Math.round(rnd(5, 88)), side: 'opp' });
+    events.sort(function (a, b) { return a.min - b.min; });
+    G.M = {
+      nation: true, opp: opp, me: me, scs: scs, idx: 0,
+      myGoals: 0, mateGoals: 0, oppGoals: 0,
+      events: events, evIdx: 0, rating: 6.2, log: [], minute: 0
+    };
+    s.calledUp = false;
+    save();
+    show('s-match');
+    Scene.resize();
+    setTimeout(function () { Scene.resize(); nextScenario(); }, 60);
+  }
+
+  function finishNation() {
+    var M = G.M, s = G.s;
+    Scene.stop();
+    var rating = clamp(M.rating, 4.0, 10.0);
+    var motm = rating >= 7.6;
+    s.career.caps = (s.career.caps || 0) + 1;
+    s.career.intGoals = (s.career.intGoals || 0) + M.myGoals;
+    var capBonus = 3 + M.myGoals * 2 + (motm ? 2 : 0);
+    s.money += capBonus;
+    s.totalEarned = (s.totalEarned || 0) + capBonus;
+    var xp = Math.round(50 + rating * 10);
+    s.player.xp += xp;
+    s.player.pts += 1 + (motm ? 1 : 0);
+    while (s.player.xp >= s.player.level * 100) {
+      s.player.xp -= s.player.level * 100;
+      s.player.level++;
+      s.player.pts++;
+    }
+    save();
+
+    var myScore = M.myGoals + M.mateGoals, oppScore = M.oppGoals;
+    $('resTitle').textContent = myScore > oppScore ? 'كسبنا!' : myScore === oppScore ? 'تعادل' : 'خسرنا';
+    $('resScore').textContent = toAr(myScore) + ' - ' + toAr(oppScore) + '  ·  ' + M.me.name + ' ضد ' + M.opp.name;
+    $('resRating').textContent = n1(rating);
+    $('resRing').style.setProperty('--p', Math.round((rating / 10) * 100) + '%');
+    $('resMotm').textContent = motm ? '🏅 رجل الماتش' : (M.myGoals > 0 ? 'سجلت ' + toAr(M.myGoals) + ' هدف' : '');
+    var list = $('resList'); list.innerHTML = '';
+    M.log.forEach(function (it) {
+      var d = document.createElement('div');
+      d.className = 'it';
+      d.innerHTML = '<span>' + it.title + '</span><b class="' + (it.ok ? 'ok' : 'bad') + '">' + it.text + '</b>';
+      list.appendChild(d);
+    });
+    var d1 = document.createElement('div');
+    d1.className = 'it';
+    d1.innerHTML = '<span>مكافأة المنتخب</span><b class="ok">+' + toAr(capBonus) + ' ألف</b>';
+    list.appendChild(d1);
+    var d2 = document.createElement('div');
+    d2.className = 'it';
+    d2.innerHTML = '<span>ماتشات المنتخب</span><b class="neu">' + toAr(s.career.caps) + ' ماتش · ' +
+      toAr(s.career.intGoals) + ' هدف</b>';
+    list.appendChild(d2);
+    $('resXp').textContent = '+' + toAr(xp) + ' خبرة';
+    $('resPts').textContent = '+' + toAr(1 + (motm ? 1 : 0));
+    G.afterNation = true;
+    show('s-result');
+  }
+
   function finishMatch() {
     var M = G.M, s = G.s;
+    if (M && M.nation) { finishNation(); return; }
     Scene.stop();
     var rating = clamp(M.rating, 4.0, 10.0);
     var motm = rating >= 7.6;
@@ -1486,6 +1610,7 @@ window.Scene = (function () {
     var motmIn = motm ? (s.contract.motmBonus || 3) : 0;
     var livingOut = s.living || 1;
     s.money += wageIn + goalIn + motmIn - livingOut;
+    s.totalEarned = (s.totalEarned || 0) + wageIn + goalIn + motmIn;
     G.fin = { wage: wageIn, goals: goalIn, motm: motmIn, living: livingOut };
     var relD = { coach: 0, fans: 0, press: 0 };
     if (rating >= 7.4) { relD.coach += 7; relD.fans += 6; }
@@ -1591,6 +1716,8 @@ window.Scene = (function () {
       if (el) el.style.width = v + '%';
       if (lb) lb.textContent = toAr(v);
     });
+    var nc = $('nationCard');
+    if (nc) nc.style.display = s.calledUp ? 'block' : 'none';
     show('s-hub');
   }
 
@@ -1647,9 +1774,18 @@ window.Scene = (function () {
     row('ماتشات', toAr(s.player.season.apps));
     row('متوسط التقييم', avg ? n1(avg) : '—');
     row('رجل الماتش', toAr(s.player.season.motm));
-    if (avg >= 7.6 && s.player.season.goals >= 6) {
-      row('منتخب مصر', 'اتصلوا بيك 👀');
+    if (!s.honours) s.honours = [];
+    if (pos === 1) s.honours.push('بطل ' + DIV_NAME[s.div] + ' (م' + toAr(s.seasonNo || 1) + ')');
+    if (promoted) s.honours.push('صعود لـ ' + DIV_NAME[s.div - 1] + ' (م' + toAr(s.seasonNo || 1) + ')');
+    if (pos === 1 || promoted) row('الألقاب', s.honours[s.honours.length - 1]);
+    var eligible = avg >= 7.2 && s.player.season.goals >= 5 && s.age >= 19;
+    if (eligible) {
+      s.calledUp = true;
+      row('منتخب مصر', 'اتصلوا بيك — ماتش ودّي جاي');
+    } else if ((s.career.caps || 0) > 0) {
+      row('منتخب مصر', toAr(s.career.caps) + ' ماتش · ' + toAr(s.career.intGoals) + ' هدف');
     }
+    s.retirePending = s.age >= 35;
     $('seIcon').textContent = promoted ? '🏆' : (pos <= 4 ? '📈' : '😐');
     $('seTitle').textContent = promoted ? 'صعدت!' : 'نهاية الموسم';
     $('seSub').textContent = promoted
@@ -1662,6 +1798,9 @@ window.Scene = (function () {
 
   function nextSeason() {
     var s = G.s;
+    s.age = (s.age || 18) + 1;
+    s.seasonNo = (s.seasonNo || 1) + 1;
+    s.retirePending = false;
     if (s.loan) {
       s.myIdx = s.loan.parentIdx;
       s.div = s.loan.parentDiv;
@@ -1755,6 +1894,62 @@ window.Scene = (function () {
     else if (s.freeAgent) $('moneyNote').textContent = 'انت لاعب حر: مفيش عقد، وبتختار نادي جديد.';
     else $('moneyNote').textContent = 'كل ماتش بيتحسب أسبوع: مرتب + مكافآت − مصاريف معيشتك.';
     show('s-money');
+  }
+
+  /* ---------------- records / retirement ---------------- */
+  function renderRecords() {
+    var s = G.s, c = s.player.career;
+    var avg = c.apps ? c.ratingSum / c.apps : 0;
+    var list = $('recList'); list.innerHTML = '';
+    function row(a, b) {
+      var d = document.createElement('div'); d.className = 'it';
+      d.innerHTML = '<span>' + a + '</span><b>' + b + '</b>';
+      list.appendChild(d);
+    }
+    row('النادي', myTeam().name + ' · ' + DIV_NAME[s.div]);
+    row('العمر', toAr(s.age || 18) + ' سنة');
+    row('المواسم', toAr(s.seasonNo || 1));
+    row('الماتشات', toAr(c.apps));
+    row('الأهداف', toAr(c.goals));
+    row('أهداف في الماتش', c.apps ? n1(c.goals / c.apps) : '—');
+    row('متوسط التقييم', avg ? n1(avg) : '—');
+    row('رجل الماتش', toAr(c.motm));
+    row('ماتشات المنتخب', toAr(s.career.caps || 0));
+    row('أهداف المنتخب', toAr(s.career.intGoals || 0));
+    row('فلوس كسبتها', toAr(Math.round(s.totalEarned || 0)) + ' ألف');
+    row('رصيدك', toAr(Math.round(s.money || 0)) + ' ألف');
+    $('recHonours').textContent = (s.honours && s.honours.length) ? s.honours.join(' · ') : 'لسه مفيش ألقاب — أول بطولة جاية.';
+    show('s-records');
+  }
+
+  function renderRetire() {
+    var s = G.s, c = s.player.career;
+    var avg = c.apps ? c.ratingSum / c.apps : 0;
+    var list = $('retList'); list.innerHTML = '';
+    function row(a, b) {
+      var d = document.createElement('div'); d.className = 'it';
+      d.innerHTML = '<span>' + a + '</span><b>' + b + '</b>';
+      list.appendChild(d);
+    }
+    row('المواسم', toAr(s.seasonNo || 1));
+    row('الماتشات', toAr(c.apps));
+    row('الأهداف', toAr(c.goals));
+    row('متوسط التقييم', avg ? n1(avg) : '—');
+    row('رجل الماتش', toAr(c.motm));
+    row('ماتشات المنتخب', toAr(s.career.caps || 0));
+    row('أهداف المنتخب', toAr(s.career.intGoals || 0));
+    row('فلوس كسبتها', toAr(Math.round(s.totalEarned || 0)) + ' ألف');
+    row('الألقاب', (s.honours && s.honours.length) ? s.honours.join(' · ') : 'مفيش ألقاب');
+    $('retTitle').textContent = 'اعتزلت اللعب';
+    $('retSub').textContent = 'قفلت مسيرتك عند ' + toAr(s.age || 35) + ' سنة. دي حصيلتك.';
+    show('s-retire');
+  }
+
+  function startOver() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    G.s = null; G.M = null; G.fin = null;
+    $('btnContinue').style.display = 'none';
+    show('s-menu');
   }
 
   function renderOffers() {
@@ -1863,6 +2058,10 @@ window.Scene = (function () {
     $('btnTrain').onclick = function () { renderTrain(); };
     $('btnMoney').onclick = function () { renderMoney(); };
     $('btnMoneyBack').onclick = function () { renderHub(); };
+    $('btnNation').onclick = function () { startNationMatch(); };
+    $('btnRecords').onclick = function () { renderRecords(); };
+    $('btnRecordsBack').onclick = function () { renderHub(); };
+    $('btnRetireNew').onclick = function () { startOver(); };
     $('btnTrainBack').onclick = function () { renderHub(); };
     $('btnTable').onclick = function () { renderTable(); };
     $('btnTableBack').onclick = function () { renderHub(); };
@@ -1879,6 +2078,7 @@ window.Scene = (function () {
     });
 
     $('btnResNext').onclick = function () {
+      if (G.afterNation) { G.afterNation = false; G.M = null; renderHub(); return; }
       if (G.s.league.round >= G.s.league.fixtures.length) endSeason();
       else if (G.pendingPress) { G.pendingPress = false; showPress(); }
       else renderHub();
@@ -1887,6 +2087,7 @@ window.Scene = (function () {
     $('pressB').onclick = function () { answerPress('b'); };
     $('btnOffersSkip').onclick = function () { G.s.offers = []; nextSeason(); };
     $('btnSeasonNext').onclick = function () {
+      if (G.s.retirePending) { renderRetire(); return; }
       if (G.s.offers && G.s.offers.length) { renderOffers(); return; }
       nextSeason();
     };
@@ -1914,6 +2115,27 @@ window.Scene = (function () {
       endSeason(); renderOffers(); return false;
     }
     if (mode === 'table') { renderTable(); return false; }
+    if (mode === 'nation') {
+      G.s.calledUp = true; G.s.age = 22; G.s.seasonNo = 4;
+      G.s.player.career = { apps: 96, goals: 41, ratingSum: 690, motm: 12 };
+      G.s.career = { caps: 6, intGoals: 3 }; G.s.totalEarned = 240;
+      G.s.honours = ['بطل القسم الثاني (م2)', 'صعود لـ القسم الثاني (م1)'];
+      renderHub(); return false;
+    }
+    if (mode === 'records') {
+      G.s.age = 26; G.s.seasonNo = 8;
+      G.s.player.career = { apps: 210, goals: 88, ratingSum: 1520, motm: 26 };
+      G.s.career = { caps: 14, intGoals: 6 }; G.s.totalEarned = 640;
+      G.s.honours = ['بطل القسم الثالث (م1)', 'بطل القسم الثاني (م4)', 'صعود لـ الدوري الممتاز (م6)'];
+      renderRecords(); return false;
+    }
+    if (mode === 'retire') {
+      G.s.age = 35; G.s.seasonNo = 17;
+      G.s.player.career = { apps: 430, goals: 196, ratingSum: 3100, motm: 54 };
+      G.s.career = { caps: 38, intGoals: 17 }; G.s.totalEarned = 1850;
+      G.s.honours = ['بطل الدوري الممتاز (م11)', 'بطل الدوري الممتاز (م13)'];
+      renderRetire(); return false;
+    }
     if (mode === 'train') { G.s.player.pts = 3; renderTrain(); return false; }
     if (mode === 'result' || mode === 'offers') {
       G.s.player.season.goals = 8; G.s.player.season.apps = 7; G.s.player.season.ratingSum = 56;
@@ -1944,6 +2166,32 @@ window.Scene = (function () {
         if (ev === 'goal') goals++; else if (ev === 'save') saves++; else other++;
       }
       document.title = 'goals=' + goals + ' saves=' + saves + ' other=' + other;
+      return false;
+    }
+    if (mode === 'nationrun') {
+      startNationMatch();
+      var n2 = 0;
+      var iv2 = setInterval(function () {
+        n2++;
+        if (n2 > 14) {
+          clearInterval(iv2);
+          try { finishMatch(); } catch (e) {
+            var d3 = document.getElementById('err'); d3.style.display = 'block'; d3.textContent = 'NFIN ' + e.message;
+          }
+          document.title = 'nation done err=' + (document.getElementById('err').textContent || 'none') +
+            ' screen=' + (document.querySelector('.screen.active') || {}).id;
+          return;
+        }
+        try {
+          if (Scene.phase === 'draw') {
+            var w2 = window.innerWidth, h2 = window.innerHeight, p2 = [{ x: w2 * 0.5, y: h2 * 0.80 }], j;
+            for (j = 1; j <= 12; j++) p2.push({ x: w2 * 0.5 + j * 2, y: h2 * 0.80 - j * (h2 * 0.042) });
+            Scene.debugPath(p2); Scene.debugLaunch(); Scene.debugStep(1.45);
+          }
+        } catch (e) {
+          var d4 = document.getElementById('err'); d4.style.display = 'block'; d4.textContent = 'NAUTO ' + e.message;
+        }
+      }, 420);
       return false;
     }
     if (mode === 'auto') {
