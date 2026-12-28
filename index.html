@@ -223,6 +223,7 @@ input:focus{outline:none;border-color:#2fbf71}
     <div class="card">
       <div class="row between"><span class="tiny">فلوسك</span><b id="hubMoney">٠</b></div>
       <div class="row between" style="margin-top:6px"><span class="tiny">عقدك</span><b id="hubContract">—</b></div>
+      <button class="btn alt" id="btnMoney" style="margin-top:12px;padding:11px">شوف فلوسك وحساب الأسبوع</button>
       <div style="margin-top:12px">
         <div class="row between"><span class="tiny">الكوتش</span><b class="tiny" id="relCoachVal">50</b></div>
         <div class="bar"><i id="relCoach" style="width:50%"></i></div>
@@ -2412,6 +2413,18 @@ window.Scene = (function () {
 
   /* ---------------- wiring ---------------- */
   function init() {
+    // safety: never let one missing element break the rest of the wiring
+    ['btnStart', 'btnContinue', 'btnCreate', 'btnPlay', 'btnTrain', 'btnMoney', 'btnMoneyBack', 'btnTrainBack',
+     'btnTable', 'btnTableBack', 'btnResNext', 'btnSeasonNext', 'btnOffersSkip', 'pressA', 'pressB',
+     'btnNation', 'btnRecords', 'btnRecordsBack', 'btnLife', 'btnLifeBack', 'btnKit', 'btnKitBack',
+     'btnHouseUp', 'btnCarBuy', 'btnFk', 'btnKickoff', 'btnPmBack', 'btnRetireNew'].forEach(function (id) {
+      if (!$(id)) {
+        var b = document.createElement('button');
+        b.id = id;
+        b.style.display = 'none';
+        document.body.appendChild(b);
+      }
+    });
     var existing = load();
     if (existing) $('btnContinue').style.display = 'block';
 
