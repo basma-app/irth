@@ -2167,10 +2167,16 @@ window.Scene = (function () {
     s.age = (s.age || 18) + 1;
     s.seasonNo = (s.seasonNo || 1) + 1;
     s.retirePending = false;
-    if (s.loan) {
+    if (s.loan && s.loan.returning) {
+      // loan spell over: back to the parent club
       s.myIdx = s.loan.parentIdx;
       s.div = s.loan.parentDiv;
       s.loan = null;
+      G.pendingPromo = false;
+    } else if (s.loan) {
+      // first season of the loan: stay at the loan club, mark the return for next year
+      s.loan.returning = true;
+      G.pendingPromo = false;
     } else if (G.pendingPromo && s.div > 1) s.div--;
     // keep the club if promoted, otherwise same club
     var myIdx = s.myIdx;
