@@ -2107,6 +2107,7 @@ window.Scene = (function () {
     var t = s.league.teams.slice().sort(tableSort);
     var pos = t.indexOf(myTeam()) + 1;
     var promoted = pos <= 2 && s.div > 1;
+    var relegated = pos >= 7 && s.div < 3;
     var avg = s.player.season.apps ? s.player.season.ratingSum / s.player.season.apps : 0;
     var list = $('seList'); list.innerHTML = '';
     function row(a, b) {
@@ -2144,6 +2145,11 @@ window.Scene = (function () {
     } else if ((s.career.caps || 0) > 0) {
       row('منتخب مصر', toAr(s.career.caps) + ' ماتش · ' + toAr(s.career.intGoals) + ' هدف');
     }
+    if (relegated) {
+      s.honours.push('هبوط لـ ' + DIV_NAME[s.div + 1] + ' (م' + toAr(s.seasonNo || 1) + ')');
+      pushNews('هبطت مع ' + myTeam().name + ' لـ ' + DIV_NAME[s.div + 1], 'bad');
+    }
+    G.pendingReleg = relegated;
     s.retirePending = s.age >= 35;
     if (!s.history) s.history = [];
     s.history.push({
@@ -2152,11 +2158,13 @@ window.Scene = (function () {
       avg: avg ? Math.round(avg * 10) / 10 : 0, motm: s.player.season.motm,
       title: pos === 1 ? 'بطل' : (promoted ? 'صعود' : '')
     });
-    $('seIcon').textContent = promoted ? '🏆' : (pos <= 4 ? '📈' : '😐');
-    $('seTitle').textContent = promoted ? 'صعدت!' : 'نهاية الموسم';
+    $('seIcon').textContent = promoted ? '🏆' : (relegated ? '📉' : (pos <= 4 ? '📈' : '😐'));
+    $('seTitle').textContent = promoted ? 'صعدت!' : (relegated ? 'هبطت' : 'نهاية الموسم');
     $('seSub').textContent = promoted
       ? 'المركز ' + toAr(pos) + ' — رايحين ' + DIV_NAME[s.div - 1] + ' الموسم الجاي'
-      : 'المركز ' + toAr(pos) + ' — كمل في ' + DIV_NAME[s.div];
+      : (relegated
+        ? 'المركز ' + toAr(pos) + ' — هتنزل ' + DIV_NAME[s.div + 1] + ' الموسم الجاي'
+        : 'المركز ' + toAr(pos) + ' — كمل في ' + DIV_NAME[s.div]);
     G.pendingPromo = promoted;
     buildOffers(avg, pos, promoted);
     show('s-season');
@@ -2178,6 +2186,7 @@ window.Scene = (function () {
       s.loan.returning = true;
       G.pendingPromo = false;
     } else if (G.pendingPromo && s.div > 1) s.div--;
+    else if (G.pendingReleg && s.div < 3) s.div++;
     // keep the club if promoted, otherwise same club
     var myIdx = s.myIdx;
     var strength = Math.round(rnd(42, 52) + (3 - s.div) * 8);
@@ -2188,6 +2197,7 @@ window.Scene = (function () {
     s.weather = (Math.random() * WEATHER.length) | 0;
     s.living = ((HOUSES[s.life.house] || HOUSES[0]).living || 1) + (3 - s.div) - 1;
     G.pendingPromo = false;
+    G.pendingReleg = false;
     save();
     renderHub();
   }
