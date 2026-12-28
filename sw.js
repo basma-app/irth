@@ -1,5 +1,5 @@
 /* إرث — offline shell. Network first, cache as fallback. */
-var CACHE = 'irth-v1';
+var CACHE = 'irth-v2';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function (e) {
