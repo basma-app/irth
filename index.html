@@ -218,13 +218,6 @@ input:focus{outline:none;border-color:#2fbf71}
     </div>
 
     <div class="card">
-      <div class="row between" style="margin-bottom:10px">
-        <div class="h2">آخر الأخبار</div>
-        <button class="pill" id="btnNews" style="border:0;font-family:inherit;cursor:pointer">كل الأخبار</button>
-      </div>
-      <div class="list" id="hubNews"></div>
-    </div>
-
     <div class="card" id="nationCard" style="display:none">
       <div class="row between" style="margin-bottom:10px">
         <div class="h2">منتخب مصر 🇪🇬</div>
@@ -246,6 +239,13 @@ input:focus{outline:none;border-color:#2fbf71}
       <button class="btn alt" id="btnMoney" style="margin-top:12px;padding:11px">شوف فلوسك وحساب الأسبوع</button>
       <div style="margin-top:12px">
         <div class="row between"><span class="tiny">الكوتش</span><b class="tiny" id="relCoachVal">50</b></div>
+
+      <div class="row between" style="margin-bottom:10px">
+        <div class="h2">آخر الأخبار</div>
+        <button class="pill" id="btnNews" style="border:0;font-family:inherit;cursor:pointer">كل الأخبار</button>
+      </div>
+      <div class="list" id="hubNews"></div>
+    </div>
         <div class="bar"><i id="relCoach" style="width:50%"></i></div>
         <div class="row between" style="margin-top:8px"><span class="tiny">الجمهور</span><b class="tiny" id="relFansVal">50</b></div>
         <div class="bar"><i id="relFans" style="width:50%"></i></div>
@@ -2100,6 +2100,17 @@ window.Scene = (function () {
     row('متوسط التقييم', avg ? n1(avg) : '—');
     row('رجل الماتش', toAr(s.player.season.motm));
     if (!s.honours) s.honours = [];
+    if (!s.scorers) buildScorers();
+    var boot = s.scorers.slice().sort(function (a2, b2) { return b2.g - a2.g; })[0];
+    if (boot && boot.g > 0) {
+      row('هداف الدوري', boot.n + ' — ' + toAr(boot.g) + ' هدف' + (boot.me ? ' (انت!)' : ''));
+      if (boot.me) {
+        s.honours.push('هداف ' + DIV_NAME[s.div] + ' (م' + toAr(s.seasonNo || 1) + ')');
+        pushNews('انت هداف ' + DIV_NAME[s.div] + ' بـ ' + toAr(boot.g) + ' هدف', 'ok');
+      } else {
+        pushNews('هداف ' + DIV_NAME[s.div] + ': ' + boot.n + ' بـ ' + toAr(boot.g) + ' هدف', 'neu');
+      }
+    }
     if (pos === 1) s.honours.push('بطل ' + DIV_NAME[s.div] + ' (م' + toAr(s.seasonNo || 1) + ')');
     if (promoted) s.honours.push('صعود لـ ' + DIV_NAME[s.div - 1] + ' (م' + toAr(s.seasonNo || 1) + ')');
     if (pos === 1 || promoted) row('الألقاب', s.honours[s.honours.length - 1]);
