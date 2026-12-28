@@ -353,7 +353,24 @@ input:focus{outline:none;border-color:#2fbf71}
     <button class="btn alt" id="btnTableBack">رجوع</button>
   </section>
 
+  <style>
+    #mIntro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      background:radial-gradient(circle at 50% 45%,rgba(4,12,9,.86),rgba(2,6,5,.97));z-index:60;opacity:0;
+      pointer-events:none;transition:opacity .22s ease;text-align:center;padding:0 24px}
+    #mIntro.show{opacity:1}
+    #mIntroT{font-size:30px;font-weight:900;letter-spacing:.5px;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+    #mIntroS{margin-top:12px;font-size:14px;font-weight:700;color:#9fb4c4;max-width:320px;line-height:1.6}
+    #mComm{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:55;
+      background:rgba(6,14,11,.82);border:1px solid #22303d;border-radius:14px;padding:11px 14px;
+      font-size:13.5px;font-weight:800;color:#d7e8dd;opacity:0;transform:translateY(8px);
+      transition:opacity .25s ease,transform .25s ease;pointer-events:none;text-align:center}
+    #mComm.show{opacity:1;transform:translateY(0)}
+  </style>
+
   <!-- ================= MATCH ================= -->
+  <div id="mIntro"><div id="mIntroT">—</div><div id="mIntroS">—</div></div>
+  <div id="mComm">—</div>
+
   <section id="s-match" class="screen">
     <canvas id="scene"></canvas>
     <div class="hud">
@@ -569,6 +586,7 @@ window.Scene = (function () {
     phase: 'idle', sc: null, path: [], start: { x: 0, y: 0 }, ballR: 12,
     total: 0, speed: 0, travelled: 0, keeper: null, outcome: null,
     settleT: 0, shake: 0, ripple: null, trail: [], hintT: 0, clock: 0,
+    zoom: 0, flash: 0,
     players: [], target: null
   };
   var onOutcome = null;
@@ -623,10 +641,52 @@ window.Scene = (function () {
       this.noise(1.4, 650, 0.4, 0.26, 'lowpass');
       this.tone(420, 720, 0.35, 0.09, 'triangle');
       this.tone(640, 980, 0.45, 0.06, 'triangle');
+      this.roar();
     },
-    save: function () { this.noise(0.16, 500, 0.9, 0.26); this.tone(150, 90, 0.14, 0.20); },
+    save: function () { this.noise(0.16, 500, 0.9, 0.26); this.tone(150, 90, 0.14, 0.20); this.ooh(); },
     miss: function () { this.noise(0.32, 900, 0.5, 0.14); this.tone(300, 140, 0.3, 0.09, 'triangle'); },
-    whistle: function () { this.tone(2100, 2400, 0.12, 0.09); this.tone(2100, 2500, 0.10, 0.08); }
+    whistle: function () { this.tone(2100, 2400, 0.12, 0.09); this.tone(2100, 2500, 0.10, 0.08); },
+    longWhistle: function () { this.tone(2050, 2300, 0.30, 0.10); this.tone(2600, 2500, 0.34, 0.06); },
+    swish: function () { this.noise(0.18, 3200, 0.7, 0.14, 'highpass'); },
+    crowdOn: function () {
+      this.init();
+      if (!this.ac || !this.on || this.crowdSrc) return;
+      try {
+        var ac = this.ac;
+        var src = ac.createBufferSource(); src.buffer = this.buf; src.loop = true;
+        var f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 480; f.Q.value = 0.5;
+        var g = ac.createGain(); g.gain.value = 0.0001;
+        src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+        g.gain.linearRampToValueAtTime(0.055, ac.currentTime + 1.4);
+        this.crowdSrc = src; this.crowdGain = g;
+      } catch (e) {}
+    },
+    crowdOff: function () {
+      var s = this.crowdSrc, g = this.crowdGain;
+      this.crowdSrc = null; this.crowdGain = null;
+      try { if (g && this.ac) g.gain.linearRampToValueAtTime(0.0001, this.ac.currentTime + 0.5); } catch (e) {}
+      setTimeout(function () { try { if (s) s.stop(); } catch (e) {} }, 700);
+    },
+    crowdSwell: function (amt, dur) {
+      var g = this.crowdGain;
+      if (!g || !this.ac || !this.on) return;
+      try {
+        var t = this.ac.currentTime, base = 0.055;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(base, t);
+        g.gain.linearRampToValueAtTime(base + (amt || 0.10), t + 0.18);
+        g.gain.linearRampToValueAtTime(base, t + (dur || 1.6));
+      } catch (e) {}
+    },
+    roar: function () {
+      this.crowdSwell(0.16, 2.2);
+      this.noise(1.8, 900, 0.35, 0.20, 'lowpass');
+      this.noise(0.9, 2400, 0.5, 0.07, 'highpass');
+    },
+    ooh: function () {
+      this.crowdSwell(0.07, 1.0);
+      this.tone(320, 210, 0.45, 0.05, 'sine');
+    }
   };
 
   /* ---------------- layout ---------------- */
@@ -1116,6 +1176,7 @@ window.Scene = (function () {
   }
 
   function stop() {
+    Sfx.crowdOff();
     if (raf) cancelAnimationFrame(raf);
     raf = null; S.phase = 'idle'; S.sc = null;
   }
@@ -1258,8 +1319,11 @@ window.Scene = (function () {
       S.keeper.dive = lerp(S.keeper.dive, dir, 0.22);
       S.keeper.up = lerp(S.keeper.up, clamp((L.goalBottom - kp.y) / L.goalH, 0, 1), 0.2);
     }
+    if (S.zoom > 0) S.zoom = Math.max(0, S.zoom - dt * 1.15);
+    if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 2.1);
     if (S.phase === 'fly') {
-      S.flightT += dt;
+      var near = S.outcome && (S.flightT * S.speed > S.outcome.s * 0.70);
+      S.flightT += dt * (near ? 0.45 : 1);
       S.travelled = S.flightT * S.speed;
       var bp = pointAt(S.path, Math.min(S.travelled, S.outcome.s));
       S.trail.push({ x: bp.x, y: bp.y, s: Math.min(S.travelled, S.outcome.s) });
@@ -1284,11 +1348,11 @@ window.Scene = (function () {
   function resolve() {
     var o = S.outcome;
     if (o.event === 'goal') {
-      Sfx.goal(); S.shake = 8;
+      Sfx.goal(); S.shake = 8; S.zoom = 1; S.flash = 1;
       S.ripple = { x: o.x, y: o.y, t: performance.now() };
       if (navigator.vibrate) { try { navigator.vibrate([30, 40, 60]); } catch (e) {} }
     } else if (o.event === 'save' || o.event === 'block') {
-      Sfx.save(); S.shake = 4;
+      Sfx.save(); S.shake = 4; S.zoom = 0.5;
     } else if (o.event === 'wide' || o.event === 'over') {
       Sfx.miss();
     }
@@ -1299,6 +1363,10 @@ window.Scene = (function () {
     if (!S.sc) { ctx.fillStyle = '#08110d'; ctx.fillRect(0, 0, W, H); return; }
     ctx.save();
     if (S.shake > 0.2) ctx.translate(rnd(-1, 1) * S.shake, rnd(-1, 1) * S.shake);
+    if (S.zoom > 0.001) {
+      var z = 1 + 0.07 * S.zoom;
+      ctx.translate(W / 2, H * 0.45); ctx.scale(z, z); ctx.translate(-W / 2, -H * 0.45);
+    }
 
     drawSky();
     drawPitch();
@@ -1359,6 +1427,10 @@ window.Scene = (function () {
     vg.addColorStop(1, 'rgba(0,0,0,0.42)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+    if (S.flash > 0.01) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.30 * S.flash) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
   }
 
   cv.addEventListener('pointerdown', onDown);
@@ -1710,6 +1782,7 @@ window.Scene = (function () {
     };
     show('s-match');
     Scene.resize();
+    Scene.sfx.crowdOn();
     setTimeout(function () { Scene.resize(); nextScenario(); }, 60);
   }
 
@@ -1749,8 +1822,55 @@ window.Scene = (function () {
       M.evIdx++;
     }
     updateHud();
+    var me = M.myGoals + M.mateGoals;
+    if (M.idx === 2 && !M.half) {
+      M.half = true;
+      showIntro('نهاية الشوط الأول', 'النتيجة ' + toAr(me) + ' - ' + toAr(M.oppGoals) + ' · ' + commFor(sc), '#ffd479', function () {
+        kickOff(sc);
+      });
+      return;
+    }
+    showIntro('الدقيقة ' + toAr(sc.minute), commFor(sc), '#8df0b8', function () { kickOff(sc); });
+  }
+
+  function kickOff(sc) {
     $('mObj').textContent = sc.hint;
+    comm(commFor(sc));
     Scene.start(toScene(sc), onScenarioDone);
+  }
+
+  var COMM = {
+    shot: ['الكورة قدامك في المنطقة... سدد!', 'مساحة صغيرة — لازم تسدد دلوقتي', 'المدافعين بيسدوا الطريق... اطلقها'],
+    penalty: ['الحارس بيحاول يلخبطك... ركز', 'علامة الجزاء... نفس عميق', 'الملعب كله واقف'],
+    freekick: ['حيطة قدامك... لفها', 'ركلة حرة على حدود المنطقة', 'الحارس بيظبط حيطته'],
+    '1v1': ['الحارس طالع ليك... انفراد', 'انت لوحدك قدام الحارس', 'فرصة ذهبية'],
+    pass: ['باص بينية هتفتح الدفاع', 'زميلك طالب الكورة', 'لازم توصّل الكورة'],
+    cross: ['عرضية في نص المنطقة', 'ارفعها على راس زميلك', 'المنطقة مليانة']
+  };
+
+  function commFor(sc) {
+    var arr = COMM[sc.kind] || ['يلا بينا'];
+    return arr[(Math.random() * arr.length) | 0];
+  }
+
+  function comm(text) {
+    var el = $('mComm');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  function showIntro(title, sub, color, done) {
+    var el = $('mIntro');
+    if (!el) { done(); return; }
+    $('mIntroT').textContent = title;
+    $('mIntroS').textContent = sub || '';
+    el.style.color = color || '#fff';
+    el.classList.add('show');
+    Scene.sfx.whistle();
+    setTimeout(function () { el.classList.remove('show'); done(); }, 1200);
   }
 
   function banner(text, cls) {
@@ -1772,6 +1892,10 @@ window.Scene = (function () {
     }
     updateHud();
     banner(r.text, r.ok ? '#8df0b8' : '#ff8d7a');
+    comm(r.ok
+      ? (sc.kind === 'pass' || sc.kind === 'cross' ? 'باص مظبوط — الدفاع اتفتح' : 'جوووول! الجمهور ولع')
+      : (o.event === 'save' ? 'الحارس طلعها! جمهور الخصم بيتنفس'
+        : (o.event === 'block' ? 'اتصدت من المدافع' : 'بره! فرصة ضاعت')));
     M.idx++;
     setTimeout(nextScenario, 1000);
   }
@@ -1866,6 +1990,7 @@ window.Scene = (function () {
 
   function finishMatch() {
     var M = G.M, s = G.s;
+    try { Scene.sfx.longWhistle(); Scene.sfx.crowdOff(); } catch (e) {}
     if (M && M.train) { finishTraining(); return; }
     if (M && M.nation) { finishNation(); return; }
     Scene.stop();
@@ -2310,6 +2435,11 @@ window.Scene = (function () {
     row('الكوتش', toAr(Math.round(s.rel.coach)) + ' / 100');
     row('لو كسبت', '+' + toAr(3) + ' نقاط في الجدول · مكافأة هدف ' + toAr(s.contract.goalBonus || 1) + ' ألف');
     row('الخصم', toAr(strengthRating(opp)) + ' تقييم · ' + (opp.str > me.str ? 'أقوى منك' : 'في متناولك'));
+    var before = tablePos(me), oldPts = me.pts;
+    me.pts = oldPts + 3;
+    var afterWin = tablePos(me);
+    me.pts = oldPts;
+    row('لو كسبت', 'من المركز ' + toAr(before) + ' لـ ' + toAr(afterWin) + (afterWin < before ? ' — قفزة في الجدول' : ''));
     show('s-prematch');
   }
 
