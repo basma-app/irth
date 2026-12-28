@@ -303,6 +303,21 @@ input:focus{outline:none;border-color:#2fbf71}
     <button class="btn" id="btnSeasonNext" style="margin-top:6px">الموسم الجديد</button>
   </section>
 
+  <!-- ================= MONEY ================= -->
+  <section id="s-money" class="screen">
+    <div class="row between" style="margin-bottom:14px">
+      <div class="h1">فلوسك</div>
+      <div class="pill gold" id="moneyBal">0 ألف</div>
+    </div>
+    <div class="card">
+      <div class="list" id="moneyList"></div>
+    </div>
+    <div class="card">
+      <div class="tiny" id="moneyNote">كل ماتش بيتحسب أسبوع: مرتب + مكافآت − مصاريف معيشتك.</div>
+    </div>
+    <button class="btn alt" id="btnMoneyBack">رجوع</button>
+  </section>
+
   <!-- ================= OFFERS ================= -->
   <section id="s-offers" class="screen">
     <div class="h1" style="margin-bottom:4px">العروض</div>
@@ -1245,7 +1260,12 @@ window.Scene = (function () {
       div: 3, myIdx: myIdx,
       league: newLeague(3, myIdx, 42),
       money: 0,
-      contract: { wage: 4, years: 2 },
+      contract: { wage: 4, years: 2, goalBonus: 1, motmBonus: 3 },
+      living: 1,
+      loan: null,
+      freeAgent: false,
+      age: 18,
+      career: { caps: 0, intGoals: 0 },
       rel: { coach: 55, fans: 50, press: 50 },
       offers: [],
       player: {
@@ -1460,8 +1480,13 @@ window.Scene = (function () {
       s.player.level++;
       s.player.pts++;
     }
-    // wage + relationships
-    s.money += s.contract.wage;
+    // wages: one match = one week
+    var wageIn = s.contract.wage;
+    var goalIn = M.myGoals * (s.contract.goalBonus || 1);
+    var motmIn = motm ? (s.contract.motmBonus || 3) : 0;
+    var livingOut = s.living || 1;
+    s.money += wageIn + goalIn + motmIn - livingOut;
+    G.fin = { wage: wageIn, goals: goalIn, motm: motmIn, living: livingOut };
     var relD = { coach: 0, fans: 0, press: 0 };
     if (rating >= 7.4) { relD.coach += 7; relD.fans += 6; }
     else if (rating >= 6.8) { relD.coach += 3; relD.fans += 2; }
@@ -1511,7 +1536,8 @@ window.Scene = (function () {
     }
     var d1 = document.createElement('div');
     d1.className = 'it';
-    d1.innerHTML = '<span>المرتب</span><b class="ok">+' + toAr(s.contract.wage) + ' ألف</b>';
+    d1.innerHTML = '<span>الحساب</span><b class="ok">+' +
+      toAr(wageIn + goalIn + motmIn - livingOut) + ' ألف</b>';
     list.appendChild(d1);
     $('resPts').textContent = '+' + toAr(pts);
     show('s-result');
@@ -1636,13 +1662,18 @@ window.Scene = (function () {
 
   function nextSeason() {
     var s = G.s;
-    if (G.pendingPromo && s.div > 1) s.div--;
+    if (s.loan) {
+      s.myIdx = s.loan.parentIdx;
+      s.div = s.loan.parentDiv;
+      s.loan = null;
+    } else if (G.pendingPromo && s.div > 1) s.div--;
     // keep the club if promoted, otherwise same club
     var myIdx = s.myIdx;
     var strength = Math.round(rnd(42, 52) + (3 - s.div) * 8);
     s.league = newLeague(s.div, myIdx, strength);
     s.player.season = { apps: 0, goals: 0, ratingSum: 0, motm: 0 };
     s.contract.years = Math.max(0, s.contract.years - 1);
+    s.living = 1 + (3 - s.div);
     G.pendingPromo = false;
     save();
     renderHub();
@@ -1679,17 +1710,51 @@ window.Scene = (function () {
       offers.push({
         club: CLUBS[Math.min(3, s.div + 1)][(Math.random() * 8) | 0],
         div: Math.min(3, s.div + 1), wage: Math.max(3, Math.round(base * 0.8)),
-        years: 1, role: 'إعارة — هتلعب أساسي', strength: Math.round(rnd(36, 46)), kind: 'إعارة'
+        years: 1, role: 'هتلعب أساسي', strength: Math.round(rnd(36, 46)), kind: 'إعارة'
       });
     }
-    if (s.contract.years <= 1) {
+    if (s.contract.years >= 1) {
       offers.push({
         club: myTeam().name, div: s.div, wage: Math.round(base * 1.25),
         years: 3, role: 'تجديد', strength: myTeam().str, kind: 'تجديد'
       });
     }
+    if (s.contract.years <= 0 && offers.length === 0) {
+      // free agent: three clubs to choose from, wage set by what you did
+      var tier = avg >= 7.4 ? Math.max(1, s.div - 1) : s.div;
+      for (var f = 0; f < 3; f++) {
+        offers.push({
+          club: CLUBS[tier][(Math.random() * 8) | 0], div: tier,
+          wage: Math.max(3, Math.round(base * (0.8 + avg / 20))),
+          years: 2, role: 'لاعب حر', strength: Math.round(rnd(42, 58)), kind: 'لاعب حر'
+        });
+      }
+      s.freeAgent = true;
+    }
     s.offers = offers;
-    G.pendingFreeAgent = s.contract.years <= 0 && offers.length === 0;
+  }
+
+  function renderMoney() {
+    var s = G.s, f = G.fin || { wage: s.contract.wage, goals: 0, motm: 0, living: s.living || 1 };
+    $('moneyBal').textContent = toAr(s.money) + ' ألف';
+    var list = $('moneyList');
+    list.innerHTML = '';
+    function row(a, b, cls) {
+      var d = document.createElement('div');
+      d.className = 'it';
+      d.innerHTML = '<span>' + a + '</span><b class="' + (cls || '') + '">' + b + '</b>';
+      list.appendChild(d);
+    }
+    row('المرتب في الماتش', '+' + toAr(f.wage) + ' ألف', 'ok');
+    row('مكافآت أهداف', '+' + toAr(f.goals) + ' ألف', 'ok');
+    row('مكافأة رجل الماتش', '+' + toAr(f.motm) + ' ألف', 'ok');
+    row('مصاريف المعيشة', '-' + toAr(f.living) + ' ألف', 'bad');
+    row('الرصيد', toAr(s.money) + ' ألف', 'neu');
+    row('عقدك', toAr(s.contract.wage) + ' ألف · ' + toAr(s.contract.years) + ' مواسم', 'neu');
+    if (s.loan) $('moneyNote').textContent = 'انت معار من ' + s.loan.parentClub + ' — هترجع له آخر الموسم.';
+    else if (s.freeAgent) $('moneyNote').textContent = 'انت لاعب حر: مفيش عقد، وبتختار نادي جديد.';
+    else $('moneyNote').textContent = 'كل ماتش بيتحسب أسبوع: مرتب + مكافآت − مصاريف معيشتك.';
+    show('s-money');
   }
 
   function renderOffers() {
@@ -1719,14 +1784,20 @@ window.Scene = (function () {
   function acceptOffer(i) {
     var s = G.s, o = s.offers[i];
     if (!o) return;
+    if (o.kind === 'إعارة') {
+      s.loan = { parentClub: myTeam().name, parentIdx: s.myIdx, parentDiv: s.div };
+    } else {
+      s.loan = null;
+    }
     if (o.kind !== 'تجديد') {
       var idx = -1;
       for (var k = 0; k < 8; k++) if (CLUBS[o.div][k] === o.club) idx = k;
       if (idx >= 0) s.myIdx = idx;
       s.div = o.div;
     }
-    s.contract = { wage: o.wage, years: o.years };
+    s.contract = { wage: o.wage, years: o.years, goalBonus: Math.max(1, Math.round(o.wage / 4)), motmBonus: Math.max(2, Math.round(o.wage / 2)) };
     s.offers = [];
+    s.freeAgent = false;
     save();
     nextSeason();
   }
@@ -1790,6 +1861,8 @@ window.Scene = (function () {
       startMatch();
     };
     $('btnTrain').onclick = function () { renderTrain(); };
+    $('btnMoney').onclick = function () { renderMoney(); };
+    $('btnMoneyBack').onclick = function () { renderHub(); };
     $('btnTrainBack').onclick = function () { renderHub(); };
     $('btnTable').onclick = function () { renderTable(); };
     $('btnTableBack').onclick = function () { renderHub(); };
@@ -1830,6 +1903,16 @@ window.Scene = (function () {
     var mode = (location.search.match(/dbg=([a-z0-9]+)/) || [0, 'scene'])[1];
     newCareer('محمود', 'ST', 'normal');
     if (mode === 'hub') { renderHub(); return false; }
+    if (mode === 'money') {
+      G.s.money = 37; G.s.contract = { wage: 6, years: 2, goalBonus: 2, motmBonus: 4 };
+      G.s.living = 2; G.fin = { wage: 6, goals: 4, motm: 4, living: 2 };
+      renderMoney(); return false;
+    }
+    if (mode === 'free') {
+      G.s.player.season = { apps: 7, goals: 4, ratingSum: 44, motm: 0 };
+      G.s.contract.years = 0; G.s.league.round = 6;
+      endSeason(); renderOffers(); return false;
+    }
     if (mode === 'table') { renderTable(); return false; }
     if (mode === 'train') { G.s.player.pts = 3; renderTrain(); return false; }
     if (mode === 'result' || mode === 'offers') {
