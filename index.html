@@ -59,6 +59,12 @@ input:focus{outline:none;border-color:#2fbf71}
   color:#b9cad8;font-family:inherit;font-size:14px;font-weight:800}
 .seg button.on{border-color:#2fbf71;background:rgba(47,191,113,.14);color:#8df0b8}
 
+/* ---------- city map ---------- */
+.citymap{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.citymap .tile{background:#0c141c;border:1px solid #22303d;border-radius:14px;padding:14px 10px;text-align:center}
+.citymap .tile b{display:block;font-size:22px;line-height:1.2}
+.citymap .tile span{display:block;margin-top:6px;font-size:11.5px;color:#8ba0b3;font-weight:700}
+
 /* ---------- hub ---------- */
 .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .club{display:flex;align-items:center;gap:12px}
@@ -186,6 +192,7 @@ input:focus{outline:none;border-color:#2fbf71}
         <div class="h2" id="hubNextTitle">الماتش الجاي</div>
         <div class="pill" id="hubRound">الجولة ١</div>
       </div>
+      <div class="tiny" id="hubWeather" style="margin-bottom:10px">—</div>
       <div class="row between" style="margin-bottom:14px">
         <div style="text-align:center;flex:1">
           <div style="font-size:22px">🏠</div><div class="tiny" id="hubHome">—</div>
@@ -228,7 +235,8 @@ input:focus{outline:none;border-color:#2fbf71}
 
     <button class="btn alt" id="btnTrain" style="margin-bottom:10px">التمرين وتوزيع نقاط المهارة</button>
     <button class="btn alt" id="btnTable" style="margin-bottom:10px">جدول الدوري</button>
-    <button class="btn alt" id="btnRecords">سجلاتي</button>
+    <button class="btn alt" id="btnRecords" style="margin-bottom:10px">سجلاتي</button>
+    <button class="btn alt" id="btnLife">حياتك: البيت والعربية والمدينة</button>
   </section>
 
   <!-- ================= TRAIN ================= -->
@@ -334,6 +342,37 @@ input:focus{outline:none;border-color:#2fbf71}
     <p class="tiny" id="offersSub" style="margin-bottom:14px">—</p>
     <div id="offersList"></div>
     <button class="btn alt" id="btnOffersSkip" style="margin-top:4px">مفيش عرض عاجبني</button>
+  </section>
+
+  <!-- ================= LIFE ================= -->
+  <section id="s-life" class="screen">
+    <div class="row between" style="margin-bottom:4px">
+      <div class="h1">حياتك</div>
+      <div class="pill" id="lifeWeather">☀️ مشمس</div>
+    </div>
+    <p class="tiny" id="lifeCity" style="margin-bottom:14px">—</p>
+    <div class="card">
+      <div class="row between">
+        <div class="h2" id="lifeHouseName">—</div>
+        <div class="pill gold" id="lifeHousePill">0/2</div>
+      </div>
+      <div class="tiny" id="lifeHouseNote" style="margin:8px 0 12px">—</div>
+      <button class="btn" id="btnHouseUp">—</button>
+    </div>
+    <div class="card">
+      <div class="row between">
+        <div class="h2" id="lifeCarName">—</div>
+        <div class="pill gold" id="lifeCarPill">—</div>
+      </div>
+      <div class="tiny" id="lifeCarNote" style="margin:8px 0 12px">—</div>
+      <button class="btn" id="btnCarBuy">—</button>
+    </div>
+    <div class="card">
+      <div class="h2" style="margin-bottom:10px">مدينتك</div>
+      <div class="citymap" id="cityMap"></div>
+      <div class="tiny" id="cityNote" style="margin-top:10px">—</div>
+    </div>
+    <button class="btn alt" id="btnLifeBack">رجوع</button>
   </section>
 
   <!-- ================= RECORDS ================= -->
@@ -1232,6 +1271,27 @@ window.Scene = (function () {
     hard:   { keeper: 1.00, blk: 1.15, label: 'صعب' }
   };
 
+  /* ---------------- off-pitch data ---------------- */
+  var HOUSES = [
+    { name: 'سكن اللاعبين', note: 'أوضة في مقر النادي — مصاريف أقل ومفيش خصوصية.', cost: 0, living: 1, pres: 0 },
+    { name: 'شقة في المدينة', note: 'شقة صغيرة قريبة من الملعب. مصاريف أعلى شوية.', cost: 45, living: 2, pres: 6 },
+    { name: 'فيلا بحديقة', note: 'بيت واسع على أطراف المدينة. مصاريف عالية وبرستيج عالي.', cost: 140, living: 4, pres: 16 }
+  ];
+  var CARS = [
+    { name: 'مفيش عربية', note: 'بتمشي أو بتاخد توك توك.', cost: 0, pres: 0 },
+    { name: 'عربية مستعملة', note: 'بتوصل بسرعة والصحافة بقت تعرفك.', cost: 25, pres: 4 },
+    { name: 'عربية جديدة', note: 'الجمهور بيشوفك في الشارع.', cost: 90, pres: 12 }
+  ];
+  var CITY = {
+    3: ['طنطا', 'المحلة', 'طنطا', 'كفر الزيات', 'المنصورة', 'دمنهور', 'الإسكندرية', 'دمنهور'],
+    2: ['القاهرة', 'المنصورة', 'أسيوط', 'الإسماعيلية', 'الإسكندرية', 'بورسعيد', 'الجيزة', 'القاهرة'],
+    1: ['القاهرة', 'الجيزة', 'الفيوم', 'القاهرة', 'الإسكندرية', 'القاهرة', 'طنطا', 'الإسكندرية']
+  };
+  var WEATHER = [
+    { icon: '☀️', name: 'مشمس' }, { icon: '⛅', name: 'غايم' },
+    { icon: '🌧️', name: 'مطرة' }, { icon: '🌬️', name: 'ريح' }
+  ];
+
   /* ---------------- state ---------------- */
   var G = { s: null, M: null };
 
@@ -1265,6 +1325,10 @@ window.Scene = (function () {
       if (typeof s.totalEarned !== 'number') s.totalEarned = 0;
       if (typeof s.age !== 'number') s.age = 18;
       if (typeof s.calledUp !== 'boolean') s.calledUp = false;
+      if (!s.life) s.life = { house: 0, car: 0 };
+      if (typeof s.life.house !== 'number') s.life.house = 0;
+      if (typeof s.life.car !== 'number') s.life.car = 0;
+      if (typeof s.weather !== 'number') s.weather = 0;
       return s;
     } catch (e) { return null; }
   }
@@ -1314,6 +1378,8 @@ window.Scene = (function () {
       honours: [],
       totalEarned: 0,
       calledUp: false,
+      life: { house: 0, car: 0 },
+      weather: (Math.random() * WEATHER.length) | 0,
       career: { caps: 0, intGoals: 0 },
       rel: { coach: 55, fans: 50, press: 50 },
       offers: [],
@@ -1716,6 +1782,11 @@ window.Scene = (function () {
       if (el) el.style.width = v + '%';
       if (lb) lb.textContent = toAr(v);
     });
+    var hw = $('hubWeather');
+    if (hw) {
+      var ww = WEATHER[s.weather] || WEATHER[0];
+      hw.textContent = ww.icon + ' ' + ww.name + ' في ' + myCity();
+    }
     var nc = $('nationCard');
     if (nc) nc.style.display = s.calledUp ? 'block' : 'none';
     show('s-hub');
@@ -1812,7 +1883,8 @@ window.Scene = (function () {
     s.league = newLeague(s.div, myIdx, strength);
     s.player.season = { apps: 0, goals: 0, ratingSum: 0, motm: 0 };
     s.contract.years = Math.max(0, s.contract.years - 1);
-    s.living = 1 + (3 - s.div);
+    s.weather = (Math.random() * WEATHER.length) | 0;
+    s.living = ((HOUSES[s.life.house] || HOUSES[0]).living || 1) + (3 - s.div) - 1;
     G.pendingPromo = false;
     save();
     renderHub();
@@ -1894,6 +1966,90 @@ window.Scene = (function () {
     else if (s.freeAgent) $('moneyNote').textContent = 'انت لاعب حر: مفيش عقد، وبتختار نادي جديد.';
     else $('moneyNote').textContent = 'كل ماتش بيتحسب أسبوع: مرتب + مكافآت − مصاريف معيشتك.';
     show('s-money');
+  }
+
+  /* ---------------- off-pitch: house, car, city, weather ---------------- */
+  function myCity() {
+    var s = G.s;
+    var arr = CITY[s.div] || CITY[3];
+    return arr[s.myIdx % arr.length] || 'طنطا';
+  }
+
+  function renderLife() {
+    var s = G.s;
+    var h = HOUSES[s.life.house] || HOUSES[0];
+    var c = CARS[s.life.car] || CARS[0];
+    var w = WEATHER[s.weather] || WEATHER[0];
+    $('lifeWeather').textContent = w.icon + ' ' + w.name;
+    $('lifeCity').textContent = 'ساكن في ' + myCity() + ' · ' + myTeam().name;
+    $('lifeHouseName').textContent = h.name;
+    $('lifeHousePill').textContent = toAr(s.life.house) + '/' + toAr(HOUSES.length - 1);
+    $('lifeHouseNote').textContent = h.note + ' مصاريف الشهر: ' + toAr(h.living) + ' ألف.';
+    var nh = HOUSES[s.life.house + 1];
+    if (nh) {
+      $('btnHouseUp').textContent = 'اشتري ' + nh.name + ' — ' + toAr(nh.cost) + ' ألف';
+      $('btnHouseUp').disabled = s.money < nh.cost;
+    } else {
+      $('btnHouseUp').textContent = 'أعلى مستوى سكن';
+      $('btnHouseUp').disabled = true;
+    }
+    $('lifeCarName').textContent = c.name;
+    $('lifeCarPill').textContent = 'برستيج ' + toAr(prestige());
+    $('lifeCarNote').textContent = c.note;
+    var nc = CARS[s.life.car + 1];
+    if (nc) {
+      $('btnCarBuy').textContent = 'اشتري ' + nc.name + ' — ' + toAr(nc.cost) + ' ألف';
+      $('btnCarBuy').disabled = s.money < nc.cost;
+    } else {
+      $('btnCarBuy').textContent = 'أحسن عربية في المدينة';
+      $('btnCarBuy').disabled = true;
+    }
+    var tiles = [
+      { icon: '🏠', name: h.name, note: 'بيتك في ' + myCity() + '. مصاريف ' + toAr(h.living) + ' ألف في الشهر.' },
+      { icon: '🏟️', name: myTeam().name, note: 'ملعبك — ' + DIV_NAME[s.div] + '. المركز ' + toAr(tablePos(myTeam())) + '.' },
+      { icon: '🚗', name: c.name, note: c.note },
+      { icon: '🌦️', name: 'الجو', note: 'النهارده ' + w.name + ' في ' + myCity() + '.' }
+    ];
+    var map = $('cityMap');
+    map.innerHTML = '';
+    tiles.forEach(function (t) {
+      var d = document.createElement('div');
+      d.className = 'tile';
+      d.innerHTML = '<b>' + t.icon + '</b><span>' + t.name + '</span>';
+      d.onclick = function () { $('cityNote').textContent = t.note; };
+      map.appendChild(d);
+    });
+    $('cityNote').textContent = 'دوس على أي حاجة في المدينة تشوف تفاصيلها.';
+    show('s-life');
+  }
+
+  function prestige() {
+    var s = G.s;
+    var h = HOUSES[s.life.house] || HOUSES[0];
+    var c = CARS[s.life.car] || CARS[0];
+    return (h.pres || 0) + (c.pres || 0);
+  }
+
+  function buyHouse() {
+    var s = G.s, nh = HOUSES[s.life.house + 1];
+    if (!nh || s.money < nh.cost) return;
+    s.money -= nh.cost;
+    s.life.house++;
+    s.living = nh.living;
+    s.rel.fans = clamp(s.rel.fans + 4, 0, 100);
+    s.rel.press = clamp(s.rel.press + 3, 0, 100);
+    save();
+    renderLife();
+  }
+
+  function buyCar() {
+    var s = G.s, nc = CARS[s.life.car + 1];
+    if (!nc || s.money < nc.cost) return;
+    s.money -= nc.cost;
+    s.life.car++;
+    s.rel.fans = clamp(s.rel.fans + 3, 0, 100);
+    save();
+    renderLife();
   }
 
   /* ---------------- records / retirement ---------------- */
@@ -2060,6 +2216,10 @@ window.Scene = (function () {
     $('btnMoneyBack').onclick = function () { renderHub(); };
     $('btnNation').onclick = function () { startNationMatch(); };
     $('btnRecords').onclick = function () { renderRecords(); };
+    $('btnLife').onclick = function () { renderLife(); };
+    $('btnLifeBack').onclick = function () { renderHub(); };
+    $('btnHouseUp').onclick = function () { buyHouse(); };
+    $('btnCarBuy').onclick = function () { buyCar(); };
     $('btnRecordsBack').onclick = function () { renderHub(); };
     $('btnRetireNew').onclick = function () { startOver(); };
     $('btnTrainBack').onclick = function () { renderHub(); };
@@ -2121,6 +2281,10 @@ window.Scene = (function () {
       G.s.career = { caps: 6, intGoals: 3 }; G.s.totalEarned = 240;
       G.s.honours = ['بطل القسم الثاني (م2)', 'صعود لـ القسم الثاني (م1)'];
       renderHub(); return false;
+    }
+    if (mode === 'life') {
+      G.s.money = 120; G.s.life = { house: 1, car: 1 }; G.s.weather = 2; G.s.living = 2;
+      renderLife(); return false;
     }
     if (mode === 'records') {
       G.s.age = 26; G.s.seasonNo = 8;
