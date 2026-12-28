@@ -205,6 +205,14 @@ input:focus{outline:none;border-color:#2fbf71}
       <button class="btn" id="btnPlay">العب الماتش</button>
     </div>
 
+    <div class="card">
+      <div class="row between" style="margin-bottom:10px">
+        <div class="h2">آخر الأخبار</div>
+        <button class="pill" id="btnNews" style="border:0;font-family:inherit;cursor:pointer">كل الأخبار</button>
+      </div>
+      <div class="list" id="hubNews"></div>
+    </div>
+
     <div class="card" id="nationCard" style="display:none">
       <div class="row between" style="margin-bottom:10px">
         <div class="h2">منتخب مصر 🇪🇬</div>
@@ -305,7 +313,10 @@ input:focus{outline:none;border-color:#2fbf71}
     <div class="card">
       <div class="h2" style="margin-bottom:6px">تدريب الركلات الحرة</div>
       <div class="tiny" style="margin-bottom:12px">3 ركلات كل جولة. كل هدف بيجيب خبرة، والـ3 كاملة بتدي نقطة مهارة.</div>
-      <button class="btn" id="btnFk">جرّب ركلة حرة (تدريب)</button>
+      <button class="btn" id="btnFk" style="display:none">جرّب ركلة حرة (تدريب)</button>
+      <button class="btn" id="btnDrill_fk" style="margin-bottom:8px">تدرّب على ركلات حرة</button>
+      <button class="btn alt" id="btnDrill_pen" style="margin-bottom:8px;padding:11px">تدرّب على ركلات جزاء</button>
+      <button class="btn alt" id="btnDrill_cross" style="padding:11px">تدرّب على عرضيات</button>
     </div>
     <button class="btn" id="btnTrainBack">رجوع</button>
   </section>
@@ -470,6 +481,14 @@ input:focus{outline:none;border-color:#2fbf71}
       <div class="tiny" id="cityNote" style="margin-top:10px">—</div>
     </div>
     <button class="btn alt" id="btnLifeBack">رجوع</button>
+  </section>
+
+  <!-- ================= NEWS ================= -->
+  <section id="s-news" class="screen">
+    <div class="h1" style="margin-bottom:4px">الأخبار</div>
+    <p class="tiny" style="margin-bottom:14px">كل اللي حصل في مسيرتك.</p>
+    <div class="card"><div class="list" id="newsList"></div></div>
+    <button class="btn alt" id="btnNewsBack">رجوع</button>
   </section>
 
   <!-- ================= RECORDS ================= -->
@@ -1372,6 +1391,39 @@ window.Scene = (function () {
     hard:   { keeper: 1.00, blk: 1.15, label: 'صعب' }
   };
 
+  /* ---------------- training drills ---------------- */
+  var DRILLS = {
+    fk: {
+      name: 'ركلات حرة', unit: 'ركلة حرة',
+      make: function () {
+        return { kind: 'freekick', title: 'تدريب ركلة حرة', hint: 'حطها في الشبكة — تدريب مش ماتش',
+          ball: { u: 0.50, v: 0.76 }, keeperX: 0, keeperSkill: 0.5,
+          players: [{ u: 0.42, v: 0.655, blocks: true, kit: 'opp' },
+                    { u: 0.50, v: 0.655, blocks: true, kit: 'opp' },
+                    { u: 0.58, v: 0.655, blocks: true, kit: 'opp' }] };
+      }
+    },
+    pen: {
+      name: 'ركلات جزاء', unit: 'ركلة جزاء',
+      make: function () {
+        return { kind: 'penalty', title: 'تدريب ركلة جزاء', hint: 'حطها بعيد عن الحارس',
+          ball: { u: 0.50, v: 0.87 }, keeperX: 0, keeperSkill: 0.30, players: [] };
+      }
+    },
+    cross: {
+      name: 'عرضيات', unit: 'عرضية',
+      make: function () {
+        return { kind: 'cross', title: 'تدريب عرضية', hint: 'لفّها على زميلك في المنطقة',
+          ball: { u: 0.13, v: 0.80 }, keeperX: 0, keeperSkill: 0.5,
+          target: { u: 0.58, v: 0.50, r: 52 },
+          players: [{ u: 0.40, v: 0.63, blocks: true, kit: 'opp' },
+                    { u: 0.58, v: 0.50, kit: 'mate' },
+                    { u: 0.30, v: 0.56, kit: 'mate' },
+                    { u: 0.72, v: 0.60, blocks: true, kit: 'opp' }] };
+      }
+    }
+  };
+
   /* ---------------- off-pitch data ---------------- */
   var HOUSES = [
     { name: 'سكن اللاعبين', note: 'أوضة في مقر النادي — مصاريف أقل ومفيش خصوصية.', cost: 0, living: 1, pres: 0 },
@@ -1431,6 +1483,8 @@ window.Scene = (function () {
       if (typeof s.life.car !== 'number') s.life.car = 0;
       if (typeof s.weather !== 'number') s.weather = 0;
       if (typeof s.shirt !== 'number') s.shirt = 10;
+      if (!s.news) s.news = [];
+      if (!s.drills) s.drills = {};
       if (!s.player.skills) s.player.skills = {};
       ['power', 'accuracy', 'curve', 'vision', 'stamina', 'speed', 'accel', 'dribble', 'pens', 'setpieces', 'strength'].forEach(function (k) {
         if (typeof s.player.skills[k] !== 'number') s.player.skills[k] = 1;
@@ -1486,6 +1540,8 @@ window.Scene = (function () {
       calledUp: false,
       life: { house: 0, car: 0 },
       shirt: 10,
+      news: [],
+      drills: {},
       weather: (Math.random() * WEATHER.length) | 0,
       career: { caps: 0, intGoals: 0 },
       rel: { coach: 55, fans: 50, press: 50 },
@@ -1630,6 +1686,14 @@ window.Scene = (function () {
   }
 
   var EXTRA_SKILLS = ['vision', 'stamina', 'speed', 'accel', 'dribble', 'pens', 'setpieces', 'strength'];
+  function pushNews(text, tone) {
+    var s = G.s;
+    if (!s) return;
+    if (!s.news) s.news = [];
+    s.news.unshift({ t: text, k: tone || '' , d: (s.seasonNo || 1) });
+    if (s.news.length > 12) s.news.length = 12;
+  }
+
   function extraSkillSum() {
     var sk = G.s.player.skills, t = 0;
     EXTRA_SKILLS.forEach(function (k) { t += (sk[k] || 1) - 1; });
@@ -1721,6 +1785,7 @@ window.Scene = (function () {
     var rating = clamp(M.rating, 4.0, 10.0);
     var motm = rating >= 7.6;
     s.career.caps = (s.career.caps || 0) + 1;
+    pushNews('أول/ماتش جديد مع منتخب مصر ضد ' + M.opp.name + ' — ' + toAr(M.myGoals) + ' هدف', 'ok');
     s.career.intGoals = (s.career.intGoals || 0) + M.myGoals;
     var capBonus = 3 + M.myGoals * 2 + (motm ? 2 : 0);
     s.money += capBonus;
@@ -1801,6 +1866,12 @@ window.Scene = (function () {
     s.rel.coach = clamp(s.rel.coach + relD.coach, 0, 100);
     s.rel.fans = clamp(s.rel.fans + relD.fans, 0, 100);
     G.pendingPress = Math.random() < 0.6;
+    pushNews(M.myGoals >= 2
+      ? ('هدفين في ماتش واحد مع ' + me.name + ' — الجمهور بيدعي لك')
+      : (rating >= 7.6 ? ('رجل الماتش في ماتش ' + me.name)
+        : (rating < 6.2 ? ('ماتش ضعيف ضد ' + M.opp.name + ' — الكوتش مش مبسوط')
+          : ('ماتش عادي ضد ' + M.opp.name))),
+      rating >= 7.6 ? 'ok' : (rating < 6.2 ? 'bad' : 'neu'));
 
     // league
     var myScore = M.myGoals + M.mateGoals, oppScore = M.oppGoals;
@@ -1902,6 +1973,21 @@ window.Scene = (function () {
       var ww = WEATHER[s.weather] || WEATHER[0];
       hw.textContent = ww.icon + ' ' + ww.name + ' في ' + myCity();
     }
+    var nw = $('hubNews');
+    if (nw) {
+      nw.innerHTML = '';
+      var items = (s.news || []).slice(0, 3);
+      if (!items.length) {
+        nw.innerHTML = '<div class="tiny">لسه مفيش أخبار. العب ماتش وارجع.</div>';
+      } else {
+        items.forEach(function (it) {
+          var d = document.createElement('div');
+          d.className = 'it';
+          d.innerHTML = '<span>' + it.t + '</span><b class="neu">م' + toAr(it.d || 1) + '</b>';
+          nw.appendChild(d);
+        });
+      }
+    }
     var nc = $('nationCard');
     if (nc) nc.style.display = s.calledUp ? 'block' : 'none';
     show('s-hub');
@@ -1946,12 +2032,13 @@ window.Scene = (function () {
     });
     var btns = document.querySelectorAll('[data-up]');
     for (var i = 0; i < btns.length; i++) btns[i].disabled = p.pts <= 0 || (p.skills[btns[i].dataset.up] || 1) >= 9;
-    var canTrain = G.s.trainRound !== ((G.s.seasonNo || 1) + ':' + G.s.league.round);
-    var fk = $('btnFk');
-    if (fk) {
-      fk.disabled = !canTrain;
-      fk.textContent = canTrain ? 'جرّب ركلة حرة (تدريب)' : 'خلصت تدريب الركلات الحرة الجولة دي';
-    }
+    ['fk', 'pen', 'cross'].forEach(function (kind) {
+      var b = $('btnDrill_' + kind);
+      if (!b) return;
+      var done = !!(G.s.drills && G.s.drills[drillKey(kind)]);
+      b.disabled = done;
+      b.textContent = done ? ('خلصت ' + DRILLS[kind].name + ' الجولة دي') : ('تدرّب على ' + DRILLS[kind].name);
+    });
     show('s-train');
   }
 
@@ -1976,6 +2063,9 @@ window.Scene = (function () {
     if (pos === 1) s.honours.push('بطل ' + DIV_NAME[s.div] + ' (م' + toAr(s.seasonNo || 1) + ')');
     if (promoted) s.honours.push('صعود لـ ' + DIV_NAME[s.div - 1] + ' (م' + toAr(s.seasonNo || 1) + ')');
     if (pos === 1 || promoted) row('الألقاب', s.honours[s.honours.length - 1]);
+    if (pos === 1) pushNews('بطل ' + DIV_NAME[s.div] + ' مع ' + myTeam().name, 'ok');
+    else if (promoted) pushNews('صعود لـ ' + DIV_NAME[s.div - 1] + ' مع ' + myTeam().name, 'ok');
+    else pushNews('خلص الموسم في المركز ' + toAr(pos) + ' مع ' + myTeam().name, 'neu');
     var eligible = avg >= 7.2 && s.player.season.goals >= 5 && s.age >= 19;
     if (eligible) {
       s.calledUp = true;
@@ -2155,24 +2245,24 @@ window.Scene = (function () {
     show('s-kit');
   }
 
-  /* ---------------- free-kick training ---------------- */
-  function startTraining() {
+  /* ---------------- training drills ---------------- */
+  function drillKey(kind) {
     var s = G.s;
-    var sc = {
-      kind: 'freekick', title: 'تدريب ركلة حرة', hint: 'حطها في الشبكة — تدريب مش ماتش',
-      ball: { u: 0.50, v: 0.76 }, keeperX: 0, keeperSkill: 0.5,
-      players: [{ u: 0.42, v: 0.655, blocks: true, kit: 'opp' },
-                { u: 0.50, v: 0.655, blocks: true, kit: 'opp' },
-                { u: 0.58, v: 0.655, blocks: true, kit: 'opp' }]
-    };
+    return (s.seasonNo || 1) + ':' + s.league.round + ':' + kind;
+  }
+
+  function startTraining(kind) {
+    var s = G.s;
+    kind = DRILLS[kind] ? kind : 'fk';
+    var base = DRILLS[kind].make();
     var scs = [];
     for (var i = 0; i < 3; i++) {
-      var c = JSON.parse(JSON.stringify(sc));
-      c.minute = [0, 0, 0][i];
+      var c = JSON.parse(JSON.stringify(base));
+      c.minute = 0;
       scs.push(c);
     }
     G.M = {
-      train: true, opp: { name: 'تدريب', i: -1 }, me: { name: 'انت' },
+      train: true, drill: kind, opp: { name: 'تدريب', i: -1 }, me: { name: 'انت' },
       scs: scs, idx: 0, myGoals: 0, mateGoals: 0, oppGoals: 0,
       events: [], evIdx: 0, rating: 6.0, log: [], minute: 0
     };
@@ -2184,7 +2274,9 @@ window.Scene = (function () {
   function finishTraining() {
     var M = G.M, s = G.s;
     Scene.stop();
-    var hits = M.myGoals;
+    var drill = DRILLS[M.drill || 'fk'] || DRILLS.fk;
+    var hits = 0;
+    M.log.forEach(function (it) { if (it.ok) hits++; });
     var xp = 20 + hits * 35;
     var pts = hits >= 3 ? 1 : 0;
     s.player.xp += xp;
@@ -2194,10 +2286,11 @@ window.Scene = (function () {
       s.player.level++;
       s.player.pts++;
     }
-    s.trainRound = (s.seasonNo || 1) + ':' + s.league.round;
+    if (!s.drills) s.drills = {};
+    s.drills[drillKey(M.drill || 'fk')] = true;
     save();
     $('resTitle').textContent = hits >= 3 ? 'تدريب مثالي!' : hits > 0 ? 'تدريب كويس' : 'محتاج تدريب';
-    $('resScore').textContent = 'دخلت ' + toAr(hits) + ' من 3 ركلات حرة';
+    $('resScore').textContent = 'نفذت ' + toAr(hits) + ' من 3 ' + drill.unit;
     $('resRating').textContent = n1(6 + hits * 0.6);
     $('resRing').style.setProperty('--p', Math.round((hits / 3) * 100) + '%');
     $('resMotm').textContent = '';
@@ -2285,6 +2378,7 @@ window.Scene = (function () {
     if (!nh || s.money < nh.cost) return;
     s.money -= nh.cost;
     s.life.house++;
+    pushNews('اشتريت ' + nh.name + ' — الناس بتتكلم', 'ok');
     s.living = nh.living;
     s.rel.fans = clamp(s.rel.fans + 4, 0, 100);
     s.rel.press = clamp(s.rel.press + 3, 0, 100);
@@ -2297,9 +2391,29 @@ window.Scene = (function () {
     if (!nc || s.money < nc.cost) return;
     s.money -= nc.cost;
     s.life.car++;
+    pushNews('وصلت ب' + nc.name + ' — الصحافة صورتك', 'neu');
     s.rel.fans = clamp(s.rel.fans + 3, 0, 100);
     save();
     renderLife();
+  }
+
+  /* ---------------- news ---------------- */
+  function renderNews() {
+    var s = G.s;
+    var list = $('newsList');
+    list.innerHTML = '';
+    var items = s.news || [];
+    if (!items.length) {
+      list.innerHTML = '<div class="tiny">لسه مفيش أخبار. أول ماتش هيكتب أول سطر.</div>';
+    } else {
+      items.forEach(function (it) {
+        var d = document.createElement('div');
+        d.className = 'it';
+        d.innerHTML = '<span>' + it.t + '</span><b class="' + (it.k || 'neu') + '">م' + toAr(it.d || 1) + '</b>';
+        list.appendChild(d);
+      });
+    }
+    show('s-news');
   }
 
   /* ---------------- records / retirement ---------------- */
@@ -2415,6 +2529,7 @@ window.Scene = (function () {
     s.contract = { wage: o.wage, years: o.years, goalBonus: Math.max(1, Math.round(o.wage / 4)), motmBonus: Math.max(2, Math.round(o.wage / 2)) };
     s.offers = [];
     s.freeAgent = false;
+    pushNews(o.kind === 'إعارة' ? ('إعارة لـ ' + o.club + ' — هتلعب أساسي') : (o.kind === 'تجديد' ? ('جدّدت مع ' + o.club) : ('انتقال لـ ' + o.club + ' في ' + DIV_NAME[o.div])), 'ok');
     save();
     nextSeason();
   }
@@ -2444,7 +2559,8 @@ window.Scene = (function () {
     ['btnStart', 'btnContinue', 'btnCreate', 'btnPlay', 'btnTrain', 'btnMoney', 'btnMoneyBack', 'btnTrainBack',
      'btnTable', 'btnTableBack', 'btnResNext', 'btnSeasonNext', 'btnOffersSkip', 'pressA', 'pressB',
      'btnNation', 'btnRecords', 'btnRecordsBack', 'btnLife', 'btnLifeBack', 'btnKit', 'btnKitBack',
-     'btnHouseUp', 'btnCarBuy', 'btnFk', 'btnKickoff', 'btnPmBack', 'btnRetireNew'].forEach(function (id) {
+     'btnHouseUp', 'btnCarBuy', 'btnFk', 'btnKickoff', 'btnPmBack', 'btnRetireNew', 'btnDrill_fk', 'btnDrill_pen',
+     'btnDrill_cross', 'btnNews', 'btnNewsBack'].forEach(function (id) {
       if (!$(id)) {
         var b = document.createElement('button');
         b.id = id;
@@ -2490,7 +2606,15 @@ window.Scene = (function () {
     $('btnPmBack').onclick = function () { renderHub(); };
     $('btnKit').onclick = function () { renderKit(); };
     $('btnKitBack').onclick = function () { renderHub(); };
-    $('btnFk').onclick = function () { startTraining(); };
+    $('btnFk').onclick = function () { startTraining('fk'); };
+    ['fk', 'pen', 'cross'].forEach(function (kind) {
+      var b = $('btnDrill_' + kind);
+      if (b) b.onclick = function () { startTraining(kind); };
+    });
+    var nb = $('btnNews');
+    if (nb) nb.onclick = function () { renderNews(); };
+    var nbb = $('btnNewsBack');
+    if (nbb) nbb.onclick = function () { renderHub(); };
     $('btnTrain').onclick = function () { renderTrain(); };
     $('btnMoney').onclick = function () { renderMoney(); };
     $('btnMoneyBack').onclick = function () { renderHub(); };
@@ -2566,6 +2690,15 @@ window.Scene = (function () {
     if (mode === 'prematch') { G.s.shirt = 9; showPrematch(); return false; }
     if (mode === 'kit') { G.s.shirt = 10; renderKit(); return false; }
     if (mode === 'fk') { G.s.player.pts = 2; renderTrain(); return false; }
+    if (mode === 'news') {
+      G.s.news = [
+        { t: 'بطل القسم الثالث مع نجوم طنطا', k: 'ok', d: 3 },
+        { t: 'هدفين في ماتش واحد مع نجوم طنطا — الجمهور بيدعي لك', k: 'ok', d: 3 },
+        { t: 'ماتش ضعيف ضد شباب المحلة — الكوتش مش مبسوط', k: 'bad', d: 2 },
+        { t: 'انتقال لـ اتحاد النيل في القسم الثاني', k: 'ok', d: 2 }
+      ];
+      renderNews(); return false;
+    }
     if (mode === 'life') {
       G.s.money = 120; G.s.life = { house: 1, car: 1 }; G.s.weather = 2; G.s.living = 2;
       renderLife(); return false;
