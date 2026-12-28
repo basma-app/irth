@@ -1943,6 +1943,13 @@ window.Scene = (function () {
         sc.ball = { u: sc.ball.u, v: Math.max(0.60, sc.ball.v - 0.07) };
         sc.hint = 'الهجمة ماشية — حطها في الشبكة';
       }
+      if (sc.ball && typeof M.lastU === 'number' && sc.kind !== 'cross' && sc.kind !== 'freekick' && sc.kind !== 'penalty') {
+        var nu = clamp(M.lastU, 0.26, 0.74);
+        sc.ball = { u: nu, v: clamp(sc.ball.v, 0.66, 0.88) };
+      }
+      if (sc.kind === '1v1' || sc.kind === 'penalty') {
+        try { Scene.sfx.crowdSwell(0.06, 1.1); } catch (e) {}
+      }
       tickMinute(sc.minute);
       var pc = $('mPoss');
       if (pc) pc.textContent = 'فرصة ' + toAr(M.idx + 1) + ' من ' + toAr(M.scs.length);
@@ -2046,6 +2053,10 @@ window.Scene = (function () {
         : (o.event === 'block' ? 'اتصدت من المدافع' : 'بره! فرصة ضاعت')));
     M.lastOk = r.ok;
     M.lastKind = sc.kind;
+    if (o && typeof o.x === 'number' && typeof o.y === 'number') {
+      M.lastU = o.x / Math.max(1, window.innerWidth);
+      M.lastV = o.y / Math.max(1, window.innerHeight);
+    }
     var isGoal = r.ok && (sc.kind === 'shot' || sc.kind === 'penalty' || sc.kind === 'freekick' || sc.kind === '1v1');
     M.idx++;
     if (isGoal) {
