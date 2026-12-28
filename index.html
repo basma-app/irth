@@ -236,7 +236,8 @@ input:focus{outline:none;border-color:#2fbf71}
     <button class="btn alt" id="btnTrain" style="margin-bottom:10px">التمرين وتوزيع نقاط المهارة</button>
     <button class="btn alt" id="btnTable" style="margin-bottom:10px">جدول الدوري</button>
     <button class="btn alt" id="btnRecords" style="margin-bottom:10px">سجلاتي</button>
-    <button class="btn alt" id="btnLife">حياتك: البيت والعربية والمدينة</button>
+    <button class="btn alt" id="btnLife" style="margin-bottom:10px">حياتك: البيت والعربية والمدينة</button>
+    <button class="btn alt" id="btnKit">غرفة الملابس ورقم القميص</button>
   </section>
 
   <!-- ================= TRAIN ================= -->
@@ -259,6 +260,51 @@ input:focus{outline:none;border-color:#2fbf71}
       <div class="row between"><div class="h2">اللفة</div><div class="pill" id="skCurve">١</div></div>
       <div class="tiny" style="margin-top:6px">العرضيات والكور الملتفة بتوصل أسهل ورا المدافعين</div>
       <button class="btn alt" data-up="curve" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="vision">
+      <div class="row between"><div class="h2">الرؤية</div><div class="pill" id="skVision">1</div></div>
+      <div class="tiny" style="margin-top:6px">بتشوف الباص اللي محدش شايفه</div>
+      <button class="btn alt" data-up="vision" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="stamina">
+      <div class="row between"><div class="h2">البدنية</div><div class="pill" id="skStamina">1</div></div>
+      <div class="tiny" style="margin-top:6px">بتخلص الماتش بنفس النفس</div>
+      <button class="btn alt" data-up="stamina" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="speed">
+      <div class="row between"><div class="h2">السرعة</div><div class="pill" id="skSpeed">1</div></div>
+      <div class="tiny" style="margin-top:6px">بتسبق المدافع في الكورة الطويلة</div>
+      <button class="btn alt" data-up="speed" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="accel">
+      <div class="row between"><div class="h2">التسارع</div><div class="pill" id="skAccel">1</div></div>
+      <div class="tiny" style="margin-top:6px">أول خطوة بتفرق في الانفراد</div>
+      <button class="btn alt" data-up="accel" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="dribble">
+      <div class="row between"><div class="h2">المراوغة</div><div class="pill" id="skDribble">1</div></div>
+      <div class="tiny" style="margin-top:6px">بتعدي المدافع وتدخل المنطقة</div>
+      <button class="btn alt" data-up="dribble" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="pens">
+      <div class="row between"><div class="h2">ركلات الجزاء</div><div class="pill" id="skPens">1</div></div>
+      <div class="tiny" style="margin-top:6px">أعصاب هادية من علامة الجزاء</div>
+      <button class="btn alt" data-up="pens" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="setpieces">
+      <div class="row between"><div class="h2">الكرات الثابتة</div><div class="pill" id="skSet">1</div></div>
+      <div class="tiny" style="margin-top:6px">الحرات والعرضيات من عندك</div>
+      <button class="btn alt" data-up="setpieces" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card" data-skill="strength">
+      <div class="row between"><div class="h2">القوة</div><div class="pill" id="skStrength">1</div></div>
+      <div class="tiny" style="margin-top:6px">بتحافظ على الكورة تحت الضغط</div>
+      <button class="btn alt" data-up="strength" style="margin-top:10px;padding:11px">زوّد</button>
+    </div>
+    <div class="card">
+      <div class="h2" style="margin-bottom:6px">تدريب الركلات الحرة</div>
+      <div class="tiny" style="margin-bottom:12px">3 ركلات كل جولة. كل هدف بيجيب خبرة، والـ3 كاملة بتدي نقطة مهارة.</div>
+      <button class="btn" id="btnFk">جرّب ركلة حرة (تدريب)</button>
     </div>
     <button class="btn" id="btnTrainBack">رجوع</button>
   </section>
@@ -342,6 +388,56 @@ input:focus{outline:none;border-color:#2fbf71}
     <p class="tiny" id="offersSub" style="margin-bottom:14px">—</p>
     <div id="offersList"></div>
     <button class="btn alt" id="btnOffersSkip" style="margin-top:4px">مفيش عرض عاجبني</button>
+  </section>
+
+  <!-- ================= PRE-MATCH ================= -->
+  <section id="s-prematch" class="screen">
+    <div class="brand" style="padding-top:5vh">
+      <div class="logo">⚽</div>
+      <h1 id="pmTitle" style="font-size:26px">الماتش الجاي</h1>
+      <p class="tiny" id="pmSub" style="margin-top:8px">—</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="row between" style="align-items:center">
+        <div style="text-align:center;flex:1">
+          <div class="crest" id="pmBadgeA" style="margin:0 auto 8px">🏠</div>
+          <div class="h2" id="pmNameA">—</div>
+          <div class="tiny" id="pmRateA">—</div>
+        </div>
+        <div class="mut" style="font-weight:800">ضد</div>
+        <div style="text-align:center;flex:1">
+          <div class="crest" id="pmBadgeB" style="margin:0 auto 8px">✈️</div>
+          <div class="h2" id="pmNameB">—</div>
+          <div class="tiny" id="pmRateB">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="card"><div class="list" id="pmList"></div></div>
+    <button class="btn" id="btnKickoff">ابدأ الماتش</button>
+    <button class="btn alt" id="btnPmBack" style="margin-top:10px">رجوع</button>
+  </section>
+
+  <!-- ================= KIT ================= -->
+  <section id="s-kit" class="screen">
+    <div class="row between" style="margin-bottom:14px">
+      <div class="h1">غرفة الملابس</div>
+      <div class="pill gold" id="kitNum">رقم 10</div>
+    </div>
+    <div class="card" style="text-align:center">
+      <svg viewBox="0 0 200 220" style="width:180px;height:auto;margin:0 auto;display:block">
+        <path d="M62 22 L82 12 Q100 28 118 12 L138 22 L176 56 L150 80 L148 200 Q100 214 52 200 L50 80 L24 56 Z"
+              fill="#1f8a52" stroke="#0b2419" stroke-width="3"/>
+        <path d="M82 12 Q100 28 118 12 L118 22 Q100 38 82 22 Z" fill="#0b2419"/>
+        <text x="100" y="132" text-anchor="middle" font-size="62" font-weight="800" fill="#eafff3" id="kitNumTxt">10</text>
+        <text x="100" y="172" text-anchor="middle" font-size="15" font-weight="700" fill="#bfe9d2" id="kitNameTxt">—</text>
+      </svg>
+      <div class="tiny" id="kitNote" style="margin-top:12px">—</div>
+    </div>
+    <div class="card">
+      <div class="h2" style="margin-bottom:10px">اختار رقمك</div>
+      <div class="seg" id="kitNums"></div>
+    </div>
+    <button class="btn alt" id="btnKitBack">رجوع</button>
   </section>
 
   <!-- ================= LIFE ================= -->
@@ -1329,6 +1425,11 @@ window.Scene = (function () {
       if (typeof s.life.house !== 'number') s.life.house = 0;
       if (typeof s.life.car !== 'number') s.life.car = 0;
       if (typeof s.weather !== 'number') s.weather = 0;
+      if (typeof s.shirt !== 'number') s.shirt = 10;
+      if (!s.player.skills) s.player.skills = {};
+      ['power', 'accuracy', 'curve', 'vision', 'stamina', 'speed', 'accel', 'dribble', 'pens', 'setpieces', 'strength'].forEach(function (k) {
+        if (typeof s.player.skills[k] !== 'number') s.player.skills[k] = 1;
+      });
       return s;
     } catch (e) { return null; }
   }
@@ -1379,13 +1480,14 @@ window.Scene = (function () {
       totalEarned: 0,
       calledUp: false,
       life: { house: 0, car: 0 },
+      shirt: 10,
       weather: (Math.random() * WEATHER.length) | 0,
       career: { caps: 0, intGoals: 0 },
       rel: { coach: 55, fans: 50, press: 50 },
       offers: [],
       player: {
         xp: 0, level: 1, pts: 0,
-        skills: { power: 1, accuracy: 1, curve: 1 },
+        skills: { power: 1, accuracy: 1, curve: 1, vision: 1, stamina: 1, speed: 1, accel: 1, dribble: 1, pens: 1, setpieces: 1, strength: 1 },
         career: { apps: 0, goals: 0, ratingSum: 0, motm: 0 },
         season: { apps: 0, goals: 0, ratingSum: 0, motm: 0 }
       },
@@ -1522,11 +1624,18 @@ window.Scene = (function () {
     $('mRating').textContent = n1(M.rating);
   }
 
+  var EXTRA_SKILLS = ['vision', 'stamina', 'speed', 'accel', 'dribble', 'pens', 'setpieces', 'strength'];
+  function extraSkillSum() {
+    var sk = G.s.player.skills, t = 0;
+    EXTRA_SKILLS.forEach(function (k) { t += (sk[k] || 1) - 1; });
+    return t;
+  }
+
   function toAr(n) { return String(n); }
 
   function nextScenario() {
     var M = G.M;
-    if (M.idx >= M.scs.length) { finishMatch(); return; }
+    if (M.idx >= M.scs.length) { if (M.train) { finishTraining(); return; } finishMatch(); return; }
     var sc = M.scs[M.idx];
     M.minute = sc.minute;
     // apply background goals up to this minute
@@ -1611,7 +1720,7 @@ window.Scene = (function () {
     var capBonus = 3 + M.myGoals * 2 + (motm ? 2 : 0);
     s.money += capBonus;
     s.totalEarned = (s.totalEarned || 0) + capBonus;
-    var xp = Math.round(50 + rating * 10);
+    var xp = Math.round((50 + rating * 10) * (1 + 0.02 * extraSkillSum()));
     s.player.xp += xp;
     s.player.pts += 1 + (motm ? 1 : 0);
     while (s.player.xp >= s.player.level * 100) {
@@ -1651,6 +1760,7 @@ window.Scene = (function () {
 
   function finishMatch() {
     var M = G.M, s = G.s;
+    if (M && M.train) { finishTraining(); return; }
     if (M && M.nation) { finishNation(); return; }
     Scene.stop();
     var rating = clamp(M.rating, 4.0, 10.0);
@@ -1661,7 +1771,7 @@ window.Scene = (function () {
     s.player.season.apps++; s.player.season.goals += M.myGoals;
     s.player.season.ratingSum += rating;
     if (motm) { s.player.career.motm++; s.player.season.motm++; }
-    var xp = Math.round(40 + rating * 9);
+    var xp = Math.round((40 + rating * 9) * (1 + 0.02 * extraSkillSum()));
     var pts = 1 + (motm ? 1 : 0);
     s.player.xp += xp;
     s.player.pts += pts;
@@ -1823,8 +1933,20 @@ window.Scene = (function () {
     $('skPower').textContent = toAr(p.skills.power);
     $('skAcc').textContent = toAr(p.skills.accuracy);
     $('skCurve').textContent = toAr(p.skills.curve);
+    var ids = { power: 'skPower', accuracy: 'skAcc', curve: 'skCurve', vision: 'skVision', stamina: 'skStamina',
+      speed: 'skSpeed', accel: 'skAccel', dribble: 'skDribble', pens: 'skPens', setpieces: 'skSet', strength: 'skStrength' };
+    Object.keys(ids).forEach(function (k) {
+      var el = $(ids[k]);
+      if (el) el.textContent = toAr(p.skills[k] || 1);
+    });
     var btns = document.querySelectorAll('[data-up]');
-    for (var i = 0; i < btns.length; i++) btns[i].disabled = p.pts <= 0;
+    for (var i = 0; i < btns.length; i++) btns[i].disabled = p.pts <= 0 || (p.skills[btns[i].dataset.up] || 1) >= 9;
+    var canTrain = G.s.trainRound !== ((G.s.seasonNo || 1) + ':' + G.s.league.round);
+    var fk = $('btnFk');
+    if (fk) {
+      fk.disabled = !canTrain;
+      fk.textContent = canTrain ? 'جرّب ركلة حرة (تدريب)' : 'خلصت تدريب الركلات الحرة الجولة دي';
+    }
     show('s-train');
   }
 
@@ -1966,6 +2088,122 @@ window.Scene = (function () {
     else if (s.freeAgent) $('moneyNote').textContent = 'انت لاعب حر: مفيش عقد، وبتختار نادي جديد.';
     else $('moneyNote').textContent = 'كل ماتش بيتحسب أسبوع: مرتب + مكافآت − مصاريف معيشتك.';
     show('s-money');
+  }
+
+  /* ---------------- pre-match ---------------- */
+  function strengthRating(t) {
+    return clamp(Math.round(48 + (t.str - 45) * 1.15), 40, 88);
+  }
+
+  function showPrematch() {
+    var s = G.s, fx = myFixture();
+    if (!fx) { endSeason(); return; }
+    var me = myTeam(), opp = oppTeam();
+    var home = fx[0] === s.myIdx;
+    $('pmBadgeA').textContent = home ? '🏠' : '✈️';
+    $('pmNameA').textContent = me.name;
+    $('pmRateA').textContent = 'تقييم ' + toAr(strengthRating(me)) + ' · ' + toAr(me.pts) + ' نقطة';
+    $('pmBadgeB').textContent = home ? '✈️' : '🏠';
+    $('pmNameB').textContent = opp.name;
+    $('pmRateB').textContent = 'تقييم ' + toAr(strengthRating(opp)) + ' · ' + toAr(opp.pts) + ' نقطة';
+    $('pmTitle').textContent = home ? 'على أرضك' : 'برّه';
+    $('pmSub').textContent = DIV_NAME[s.div] + ' · الجولة ' + toAr(s.league.round + 1) + ' من 7';
+    var w = WEATHER[s.weather] || WEATHER[0];
+    var list = $('pmList'); list.innerHTML = '';
+    function row(a, b) {
+      var d = document.createElement('div'); d.className = 'it';
+      d.innerHTML = '<span>' + a + '</span><b>' + b + '</b>';
+      list.appendChild(d);
+    }
+    row('الجو', w.icon + ' ' + w.name + ' في ' + myCity());
+    row('مستواك', 'مستوى ' + toAr(s.player.level) + ' · رقم ' + toAr(s.shirt));
+    row('الكوتش', toAr(Math.round(s.rel.coach)) + ' / 100');
+    row('لو كسبت', '+' + toAr(3) + ' نقاط في الجدول · مكافأة هدف ' + toAr(s.contract.goalBonus || 1) + ' ألف');
+    row('الخصم', toAr(strengthRating(opp)) + ' تقييم · ' + (opp.str > me.str ? 'أقوى منك' : 'في متناولك'));
+    show('s-prematch');
+  }
+
+  /* ---------------- kit room ---------------- */
+  function renderKit() {
+    var s = G.s;
+    $('kitNum').textContent = 'رقم ' + toAr(s.shirt);
+    $('kitNumTxt').textContent = toAr(s.shirt);
+    $('kitNameTxt').textContent = s.name;
+    $('kitNote').textContent = myTeam().name + ' · ' + DIV_NAME[s.div] + ' · القميص الأساسي';
+    var nums = [1, 7, 9, 10, 11, 14, 17, 21, 23];
+    var box = $('kitNums');
+    box.innerHTML = '';
+    nums.forEach(function (n) {
+      var b = document.createElement('button');
+      b.textContent = toAr(n);
+      if (n === s.shirt) b.className = 'on';
+      b.onclick = function () { s.shirt = n; save(); renderKit(); };
+      box.appendChild(b);
+    });
+    show('s-kit');
+  }
+
+  /* ---------------- free-kick training ---------------- */
+  function startTraining() {
+    var s = G.s;
+    var sc = {
+      kind: 'freekick', title: 'تدريب ركلة حرة', hint: 'حطها في الشبكة — تدريب مش ماتش',
+      ball: { u: 0.50, v: 0.76 }, keeperX: 0, keeperSkill: 0.5,
+      players: [{ u: 0.42, v: 0.655, blocks: true, kit: 'opp' },
+                { u: 0.50, v: 0.655, blocks: true, kit: 'opp' },
+                { u: 0.58, v: 0.655, blocks: true, kit: 'opp' }]
+    };
+    var scs = [];
+    for (var i = 0; i < 3; i++) {
+      var c = JSON.parse(JSON.stringify(sc));
+      c.minute = [0, 0, 0][i];
+      scs.push(c);
+    }
+    G.M = {
+      train: true, opp: { name: 'تدريب', i: -1 }, me: { name: 'انت' },
+      scs: scs, idx: 0, myGoals: 0, mateGoals: 0, oppGoals: 0,
+      events: [], evIdx: 0, rating: 6.0, log: [], minute: 0
+    };
+    show('s-match');
+    Scene.resize();
+    setTimeout(function () { Scene.resize(); nextScenario(); }, 60);
+  }
+
+  function finishTraining() {
+    var M = G.M, s = G.s;
+    Scene.stop();
+    var hits = M.myGoals;
+    var xp = 20 + hits * 35;
+    var pts = hits >= 3 ? 1 : 0;
+    s.player.xp += xp;
+    s.player.pts += pts;
+    while (s.player.xp >= s.player.level * 100) {
+      s.player.xp -= s.player.level * 100;
+      s.player.level++;
+      s.player.pts++;
+    }
+    s.trainRound = (s.seasonNo || 1) + ':' + s.league.round;
+    save();
+    $('resTitle').textContent = hits >= 3 ? 'تدريب مثالي!' : hits > 0 ? 'تدريب كويس' : 'محتاج تدريب';
+    $('resScore').textContent = 'دخلت ' + toAr(hits) + ' من 3 ركلات حرة';
+    $('resRating').textContent = n1(6 + hits * 0.6);
+    $('resRing').style.setProperty('--p', Math.round((hits / 3) * 100) + '%');
+    $('resMotm').textContent = '';
+    var list = $('resList'); list.innerHTML = '';
+    M.log.forEach(function (it) {
+      var d = document.createElement('div');
+      d.className = 'it';
+      d.innerHTML = '<span>' + it.title + '</span><b class="' + (it.ok ? 'ok' : 'bad') + '">' + it.text + '</b>';
+      list.appendChild(d);
+    });
+    var d1 = document.createElement('div');
+    d1.className = 'it';
+    d1.innerHTML = '<span>خبرة التدريب</span><b class="ok">+' + toAr(xp) + '</b>';
+    list.appendChild(d1);
+    $('resXp').textContent = '+' + toAr(xp) + ' خبرة';
+    $('resPts').textContent = '+' + toAr(pts);
+    G.afterTrain = true;
+    show('s-result');
   }
 
   /* ---------------- off-pitch: house, car, city, weather ---------------- */
@@ -2207,10 +2445,12 @@ window.Scene = (function () {
       renderHub();
     };
 
-    $('btnPlay').onclick = function () {
-      if (!myFixture()) { endSeason(); return; }
-      startMatch();
-    };
+    $('btnPlay').onclick = function () { showPrematch(); };
+    $('btnKickoff').onclick = function () { startMatch(); };
+    $('btnPmBack').onclick = function () { renderHub(); };
+    $('btnKit').onclick = function () { renderKit(); };
+    $('btnKitBack').onclick = function () { renderHub(); };
+    $('btnFk').onclick = function () { startTraining(); };
     $('btnTrain').onclick = function () { renderTrain(); };
     $('btnMoney').onclick = function () { renderMoney(); };
     $('btnMoneyBack').onclick = function () { renderHub(); };
@@ -2238,6 +2478,7 @@ window.Scene = (function () {
     });
 
     $('btnResNext').onclick = function () {
+      if (G.afterTrain) { G.afterTrain = false; G.M = null; renderTrain(); return; }
       if (G.afterNation) { G.afterNation = false; G.M = null; renderHub(); return; }
       if (G.s.league.round >= G.s.league.fixtures.length) endSeason();
       else if (G.pendingPress) { G.pendingPress = false; showPress(); }
@@ -2282,6 +2523,9 @@ window.Scene = (function () {
       G.s.honours = ['بطل القسم الثاني (م2)', 'صعود لـ القسم الثاني (م1)'];
       renderHub(); return false;
     }
+    if (mode === 'prematch') { G.s.shirt = 9; showPrematch(); return false; }
+    if (mode === 'kit') { G.s.shirt = 10; renderKit(); return false; }
+    if (mode === 'fk') { G.s.player.pts = 2; renderTrain(); return false; }
     if (mode === 'life') {
       G.s.money = 120; G.s.life = { house: 1, car: 1 }; G.s.weather = 2; G.s.living = 2;
       renderLife(); return false;
