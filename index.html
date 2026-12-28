@@ -121,6 +121,18 @@ input:focus{outline:none;border-color:#2fbf71}
 #err{position:fixed;left:0;right:0;bottom:0;background:#3a0d0d;color:#ffd7d2;font-size:11px;
   padding:6px 10px;display:none;z-index:99;white-space:pre-wrap;direction:ltr}
 </style>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#070d10">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
 </head>
 <body>
 <div id="app">
