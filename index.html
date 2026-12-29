@@ -1084,9 +1084,10 @@ window.Scene = (function () {
     var s = scaleAt(L.goalBottom) * 1.50;
     var x = k.x, y = L.goalBottom;
     var tilt = k.dive * 0.8, up = k.up || 0;
+    var bounce = Math.abs(Math.sin(performance.now() / 260)) * 2.2 * s;
+    drawShadow(x, y, 15 * s, 0.3);
     ctx.save();
-    ctx.translate(x, y);
-    drawShadow(0, 0, 15 * s, 0.3);
+    ctx.translate(x, y - bounce);
     ctx.rotate(tilt);
     var legH = 30 * s, bodyH = 23 * s, headR = 7.2 * s;
     ctx.translate(0, -up * 14 * s);
@@ -1399,6 +1400,7 @@ window.Scene = (function () {
     var p = pt(e);
     if (dist(p, S.start) > S.ballR * 4.6) return;
     S.phase = 'drawing';
+    try { Sfx.crowdSwell(0.05, 0.9); } catch (e) {}
     S.path = [{ x: S.start.x, y: S.start.y }, p];
     e.preventDefault();
   }
