@@ -1841,7 +1841,15 @@ window.Scene = (function () {
         return;
       }
       var left = 1 - (performance.now() - t0) / total;
-      if (el) el.firstElementChild.style.width = Math.max(0, left * 100) + '%';
+      if (el) {
+        var fill = el.firstElementChild;
+        fill.style.width = Math.max(0, left * 100) + '%';
+        fill.style.background = left < 0.28
+          ? 'linear-gradient(90deg,#ff8d7a,#e2503c)'
+          : 'linear-gradient(90deg,#8df0b8,#2fbf71)';
+      }
+      if (left < 0.30 && !M.ticked3) { M.ticked3 = true; try { Scene.sfx.tone(880, 760, 0.05, 0.05); } catch (e) {} }
+      if (left < 0.12 && !M.ticked1) { M.ticked1 = true; try { Scene.sfx.tone(700, 560, 0.06, 0.06); } catch (e) {} }
       if (left <= 0) {
         clearInterval(possessIv); possessIv = null;
         try { Scene.stop(); } catch (e) {}
