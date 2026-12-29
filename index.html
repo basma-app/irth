@@ -1391,7 +1391,7 @@ window.Scene = (function () {
     S.hintT = 0;
     S.clock = 0;
     S.joy = { active: false, id: null, dx: 0, dy: 0 };
-    S.rebounded = false; S.looseT = 0; S.looseBall = null;
+    S.rebounded = false; S.looseT = 0; S.looseBall = null; S.pressT = 0;
     camCut = (camCut + 1 + ((Math.random() * 2) | 0)) % CAM_CUTS.length;
     var cc = CAM_CUTS[camCut];
     S.cam = { dx: cc.dx * W, dy: cc.dy * H, z: cc.z, r: cc.r };
@@ -1617,6 +1617,34 @@ window.Scene = (function () {
     }
     S.hintT += dt;
     S.clock += dt;
+    if (S.phase === 'draw' && S.sc && S.players && S.players.length && S.start) {
+      S.pressT = (S.pressT || 0) + dt;
+      if (S.pressT > 3.0) {
+        var pb = null, pbd = 1e9, pk;
+        for (pk = 0; pk < S.players.length; pk++) {
+          var cand = S.players[pk];
+          if (!cand.blocks) continue;
+          var cd = dist(cand, S.start);
+          if (cd < pbd) { pbd = cd; pb = cand; }
+        }
+        if (pb) {
+          var ramp = 1 + Math.min(1.2, (S.pressT - 3.0) / 4);
+          var psp = W * 0.115 * ramp;
+          var pang = Math.atan2(S.start.y - pb.y, S.start.x - pb.x);
+          pb.hx += Math.cos(pang) * psp * dt;
+          pb.hy += Math.sin(pang) * psp * dt;
+          pb.x += Math.cos(pang) * psp * dt;
+          pb.y += Math.sin(pang) * psp * dt;
+          if (pbd < 34 * scaleAt(S.start.y)) {
+            S.outcome = { event: 'block', x: pb.x, y: pb.y, s: 0 };
+            S.phase = 'settle';
+            S.settleT = 1.15;
+            S.react = { t: 0, kind: 'block' };
+            try { Sfx.save(); } catch (e) {}
+          }
+        }
+      }
+    }
     if (S.keeper && S.phase !== 'idle') {
       var t = S.clock - (S.keeper.startClock || 0);
       var kp = keeperAt(t);
@@ -1667,6 +1695,7 @@ window.Scene = (function () {
         S.phase = 'draw';
         S.hintT = 6;
         S.zoom = 0.35;
+        S.pressT = 0;
       } else if (S.looseT > 6.5) {
         S.looseBall = null;
         S.phase = 'settle';
