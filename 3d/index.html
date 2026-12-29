@@ -82,6 +82,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 #go:active{transform:translateY(1px)}
 .pfoot{margin-top:10px;text-align:center;font-size:10.5px;color:#6f8698}
 
+.ftbanner{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 10px;
+  padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,rgba(141,240,184,.16),rgba(141,240,184,.04));
+  border:1px solid rgba(141,240,184,.22)}
+.ftbanner span{font-size:13px;font-weight:900;color:#8df0b8}
+.ftbanner b{font-size:26px;font-weight:900;color:#eef4f8}
+.ftdots{display:flex;gap:5px;justify-content:center;margin-bottom:12px}
+.ftdots i{width:9px;height:9px;border-radius:50%;background:#2a3b4a;display:block}
+.ftdots i.g{background:#8df0b8}
+.ftdots i.m{background:#ff8d7a}
 #ft{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;
   background:radial-gradient(120% 80% at 50% 0%,rgba(12,40,26,.9),rgba(4,10,8,.97));z-index:22}
 #ft.hide{display:none}
@@ -154,13 +163,20 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 <div id="dots"></div>
 <div id="ft" class="hide">
   <div class="pcard">
-    <div class="ptitle" style="font-size:22px">نهاية المباراة</div>
-    <div class="psub" id="ftline">—</div>
-    <div class="frow"><span>النتيجة</span><b id="ftscore" style="direction:ltr">0 - 0</b></div>
+    <div class="phead">
+      <div class="ptitle" style="font-size:20px">تقرير المباراة</div>
+      <div class="popp"><b id="ftopp">—</b><i id="ftstars">☆☆☆☆☆</i></div>
+    </div>
+    <div class="ftbanner">
+      <span id="ftverdict">فوز</span>
+      <b id="ftscore" style="direction:ltr">0 - 0</b>
+    </div>
+    <div class="ftdots" id="ftdots"></div>
     <div class="frow"><span>أهدافك</span><b id="ftgoals">0</b></div>
     <div class="frow"><span>تقييمك</span><b id="ftrating">6.0</b></div>
-    <div class="frow"><span>سجلك</span><b id="ftrec">0 / 0 / 0</b></div>
     <div class="frow"><span>تطوّرك</span><b id="ftgrow">—</b></div>
+    <div class="frow"><span>سجلك</span><b id="ftrec">0 / 0 / 0</b></div>
+    <div class="psub" id="ftline" style="margin:10px 0 0">—</div>
     <button id="nextm">المباراة الجاية</button>
   </div>
 </div>
@@ -487,7 +503,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-16';
+  var BUILD = '2026-12-29-17';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -830,8 +846,23 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     SEASON.oppIdx = Math.max(0, Math.min(OPP.length - 1, (SEASON.oppIdx || 0) + mv));
     if (won) SEASON.w++; else if (drew) SEASON.d++; else SEASON.l++;
     saveSeason();
-    document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1) +
-      ' · القادم: ' + oppFor(SEASON.match).name;
+    document.getElementById('ftverdict').textContent = won ? 'فوز' : (drew ? 'تعادل' : 'خسارة');
+    var nxt = oppFor(SEASON.match);
+    document.getElementById('ftline').textContent = 'المباراة ' + (SEASON.match - 1) + ' · القادم: ' + nxt.name;
+    var fo = document.getElementById('ftopp');
+    if (fo) fo.textContent = nxt.name;
+    var fs = document.getElementById('ftstars');
+    if (fs) {
+      var sn = 1 + Math.round(nxt.strength * 4), ss = '';
+      for (var q = 0; q < 5; q++) ss += q < sn ? '★' : '☆';
+      fs.textContent = ss;
+    }
+    var fd = document.getElementById('ftdots');
+    if (fd) {
+      var dh = '';
+      for (var dq = 0; dq < M3.chances; dq++) dh += '<i class="' + (M3.marks[dq] || '') + '"></i>';
+      fd.innerHTML = dh;
+    }
     document.getElementById('ftscore').textContent = M3.score + ' - ' + M3.conceded;
     document.getElementById('ftgoals').textContent = M3.score;
     document.getElementById('ftrating').textContent = M3.rating.toFixed(1);
