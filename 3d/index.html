@@ -461,7 +461,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-10';
+  var BUILD = '2026-12-29-11';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -1085,13 +1085,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       var od = opps[oi];
       if (od.bx === undefined) { od.bx = od.x; od.bz = od.z; }
       var dToP = Math.hypot(player.x - od.bx, player.z - od.bz);
-      var closeAmt = clampN((7.0 - dToP) / 7.0, 0, 1);          // steps out when he gets near
+      var closeAmt = clampN((8.0 - dToP) / 6.0, 0, 1);           // steps out hard when he gets near
       var wantX = od.bx + clampN((M3.ball.x - od.bx) * 0.20, -0.85, 0.85)
-                + clampN((player.x - od.bx) * 0.38, -1.3, 1.3) * closeAmt;
-      var wantZ = od.bz + (reacting ? -0.55 : 0) + Math.sin(now / 1100 + oi) * 0.18
-                + clampN((player.z - od.bz) * 0.22, -1.1, 1.1) * closeAmt;
-      od.x += (wantX - od.x) * Math.min(1, dt * 1.7);
-      od.z += (wantZ - od.z) * Math.min(1, dt * 1.3);
+                + clampN((player.x - od.bx) * 0.55, -2.2, 2.2) * closeAmt;
+      var wantZ = od.bz + (reacting ? -0.75 : 0) + Math.sin(now / 1100 + oi) * 0.18
+                + clampN((player.z - od.bz) * 0.42, -2.4, 2.4) * closeAmt;
+      var mdx = wantX - od.x, mdz = wantZ - od.z, mdist = Math.hypot(mdx, mdz);
+      var spd = 1.6 + 6.4 * closeAmt;                            // walks, then sprints at him
+      var step = Math.min(mdist, spd * dt);
+      if (mdist > 0.0001) { od.x += mdx / mdist * step; od.z += mdz / mdist * step; }
       var ox = od.x, oz = od.z;
       var oyaw = Math.atan2(player.x - ox, player.z - oz);
       draw(shadowMesh, trs(ox, 0.02, oz, 0, 1.0, 1, 1.3), true, 0.30);
@@ -1249,11 +1251,12 @@ html,body{height:100%;background:#06100c;overflow:hidden;
           for (var dj = 0; dj < opps.length; dj++) {
             var od2 = opps[dj];
             var dP = Math.hypot(player.x - od2.bx, player.z - od2.bz);
-            var cA = clampN((7.0 - dP) / 7.0, 0, 1);
-            var wX = od2.bx + clampN((M3.ball.x - od2.bx) * 0.20, -0.85, 0.85) + clampN((player.x - od2.bx) * 0.38, -1.3, 1.3) * cA;
-            var wZ = od2.bz + clampN((player.z - od2.bz) * 0.22, -1.1, 1.1) * cA;
-            od2.x += (wX - od2.x) * 0.08;
-            od2.z += (wZ - od2.z) * 0.08;
+            var cA = clampN((8.0 - dP) / 6.0, 0, 1);
+            var wX = od2.bx + clampN((M3.ball.x - od2.bx) * 0.20, -0.85, 0.85) + clampN((player.x - od2.bx) * 0.55, -2.2, 2.2) * cA;
+            var wZ = od2.bz + clampN((player.z - od2.bz) * 0.42, -2.4, 2.4) * cA;
+            var mdx2 = wX - od2.x, mdz2 = wZ - od2.z, mdist2 = Math.hypot(mdx2, mdz2);
+            var spd2 = 1.6 + 6.4 * cA, st2 = Math.min(mdist2, spd2 * 0.05);
+            if (mdist2 > 0.0001) { od2.x += mdx2 / mdist2 * st2; od2.z += mdz2 / mdist2 * st2; }
           }
         }
       }
