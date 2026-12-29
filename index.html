@@ -1321,6 +1321,67 @@ window.Scene = (function () {
     return pts[pts.length - 1];
   }
 
+  function aimPct(pts) {
+    if (!pts || pts.length < 2 || !S.keeper) return null;
+    var total = pathLen(pts);
+    if (total < 12) return null;
+    var end = pts[pts.length - 1];
+    var groundEnd = (end.y <= L.goalBottom + 2) ? L.goalBottom : end.y;
+    var first = null, i, p, h, r, s;
+    for (s = 0; s <= total; s += 4) {
+      p = pointAt(pts, s);
+      r = lerp(S.ballR, S.ballR * 0.45, s / total);
+      h = lerp(S.start.y + S.ballR * 0.7, groundEnd, s / total) - p.y;
+      if (p.y <= L.goalBottom) {
+        var tolX = L.goalW * 0.035, tolY = L.goalH * 0.055;
+        if (p.x < L.cx - L.goalW / 2 - tolX || p.x > L.cx + L.goalW / 2 + tolX) { first = { event: 'wide' }; break; }
+        if (p.y < L.goalTop - tolY) { first = { event: 'over' }; break; }
+        first = { event: 'goal', x: p.x, y: p.y };
+        break;
+      }
+      var hit = false;
+      for (i = 0; i < S.players.length; i++) {
+        var pl = S.players[i];
+        if (!pl.blocks) continue;
+        if (dist(p, { x: pl.x, y: pl.y - 24 * pl.s }) < 15 * pl.s + r && h < 60 * pl.s) { hit = true; break; }
+      }
+      if (hit) { first = { event: 'block' }; break; }
+    }
+    if (!first) return { pct: 58, kind: 'pass' };
+    if (first.event === 'wide' || first.event === 'over') return { pct: 6, kind: 'dead' };
+    if (first.event === 'block') return { pct: 16, kind: 'blocked' };
+    var kx = S.keeper.x, ky = L.goalBottom - L.goalH * 0.42;
+    var ex = (first.x - kx) / (L.goalW * (0.125 + 0.02 * (1 - S.keeper.skill)));
+    var ey = (first.y - ky) / (L.goalH * 0.385);
+    var dd = Math.sqrt(ex * ex + ey * ey);
+    return { pct: Math.round(clamp(14 + dd * 27, 8, 92)), kind: 'goal' };
+  }
+
+  function drawAimPct() {
+    if (S.phase !== 'drawing' || !S.path.length) return;
+    var e = S.path[S.path.length - 1];
+    var est = aimPct(S.path);
+    if (!est) return;
+    var col = est.pct >= 60 ? '#8df0b8' : (est.pct >= 32 ? '#ffd479' : '#ff8d7a');
+    var txt = est.pct + '%';
+    ctx.save();
+    ctx.font = '800 13px system-ui,-apple-system,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var w = ctx.measureText(txt).width + 16;
+    var bx = clamp(e.x, w / 2 + 4, W - w / 2 - 4);
+    var by = e.y - 22 < 70 ? e.y + 24 : e.y - 22;
+    ctx.fillStyle = 'rgba(6,14,12,0.82)';
+    roundRect(bx - w / 2, by - 11, w, 22, 11);
+    ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
+    roundRect(bx - w / 2, by - 11, w, 22, 11);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = col;
+    ctx.fillText(txt, bx, by + 0.5);
+    ctx.restore();
+  }
+
   function drawPath() {
     if (!S.path.length) return;
     var fade = 1;
@@ -1799,6 +1860,7 @@ window.Scene = (function () {
     drawShadow(bp.x, gy, br * 1.05, 0.3);
     drawBall(bp.x, bp.y, br, (S.travelled || 0) * 0.02);
     drawPath();
+    drawAimPct();
     drawRoof();
 
     if (S.phase === 'draw' && S.hintT < 6) {
