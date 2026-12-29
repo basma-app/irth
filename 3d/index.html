@@ -14,6 +14,28 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   border:1px solid #1e2b38;border-radius:14px;padding:8px 12px;font-size:13px;font-weight:800;line-height:1.5}
 .hud small{display:block;font-size:10.5px;color:#8ba0b3;font-weight:600}
 #score{direction:ltr;unicode-bidi:isolate;display:inline-block}
+
+.hud{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:50%;transform:translateX(50%);background:rgba(8,16,24,.74);
+  border:1px solid #1e2b38;border-radius:14px;padding:7px 14px 6px;text-align:center;min-width:172px}
+.teams{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;font-weight:800;color:#9fb4c6}
+.teams .t{font-size:11px;letter-spacing:.2px}
+.teams .t.home{color:#7fb6ff}
+.teams .t.away{color:#ff9a92}
+#score{direction:ltr;unicode-bidi:isolate;display:inline-block;font-size:19px;font-weight:900;color:#eef4f8;letter-spacing:.5px}
+.sub{display:flex;gap:6px;justify-content:center;align-items:center;font-size:10.5px;color:#8ba0b3;font-weight:700;margin-top:1px}
+.sub .dot{opacity:.5}
+#card{position:fixed;top:calc(env(safe-area-inset-top) + 62px);right:12px;display:flex;align-items:center;gap:8px;
+  background:rgba(8,16,24,.66);border:1px solid #1e2b38;border-radius:12px;padding:5px 9px 5px 5px}
+#card .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;
+  background:#1d4ed8;color:#fff;font-weight:900;font-size:13px;direction:ltr}
+#card .who{display:flex;flex-direction:column;line-height:1.15}
+#card .who b{font-size:12px;font-weight:800;color:#eef4f8}
+#card .who small{font-size:9.5px;color:#8ba0b3}
+#rating{font-size:13px;font-weight:900;color:#8df0b8;direction:ltr;padding-right:2px}
+#dots{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 20px);right:0;left:0;display:flex;gap:5px;justify-content:center}
+#dots i{width:7px;height:7px;border-radius:50%;background:#2a3b4a;display:block}
+#dots i.g{background:#8df0b8}
+#dots i.m{background:#ff8d7a}
 #fps{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;background:rgba(8,16,24,.72);
   border:1px solid #1e2b38;border-radius:12px;padding:6px 9px;font-size:11.5px;color:#8df0b8;font-weight:800}
 #joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:104px;height:104px;
@@ -27,7 +49,16 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div class="hud"><span id="score">0 - 0</span><small id="min">1' · فرصة 1 من 10</small></div>
+<div class="hud">
+  <div class="teams"><span class="t home">إرث</span><span id="score">0 - 0</span><span class="t away">الخصم</span></div>
+  <div class="sub"><span id="min">1'</span><span class="dot">·</span><span id="chance">فرصة 1 من 10</span></div>
+</div>
+<div id="card">
+  <span class="num">10</span>
+  <span class="who"><b id="pname">لاعبك</b><small id="ppos">مهاجم · الفرصة الحالية</small></span>
+  <span id="rating">6.0</span>
+</div>
+<div id="dots"></div>
 <div id="fps">-- fps</div>
 <div id="joy"><i></i></div>
 <div id="res"></div>
@@ -423,7 +454,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
      with the same constants; only the coordinate space is 3D world metres.
      Keeper block is FROZEN: skill, guess, err, reaction, maxSpeed unchanged. */
   var M3 = {
-    chance: 1, chances: 10, score: 0, conceded: 0, minute: 1,
+    chance: 1, chances: 10, score: 0, conceded: 0, minute: 1, rating: 6.0, marks: [],
     phase: 'ready',            // ready | aim | shot | result
     aim: null,                 // world point the player is aiming at
     path: [],                  // aim path (start = ball, end = aim)
@@ -509,7 +540,9 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 
   function applyResult() {
     var e = M3.res.event;
-    if (e === 'goal') { M3.score++; }
+    if (e === 'goal') { M3.score++; M3.rating = Math.min(10, M3.rating + 0.4); M3.marks.push('g'); }
+    else if (e === 'save') { M3.rating = Math.min(10, M3.rating + 0.05); M3.marks.push('m'); }
+    else { M3.rating = Math.max(4, M3.rating - 0.2); M3.marks.push('m'); }
     M3.phase = 'result'; M3.resT = 0;
     var el = document.getElementById('res');
     el.textContent = e === 'goal' ? 'هدف!' : e === 'save' ? 'تصدّى لها الحارس' :
@@ -525,7 +558,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   }
   function paintHud() {
     document.getElementById('score').textContent = M3.score + ' - ' + M3.conceded;
-    document.getElementById('min').textContent = M3.minute + "' · فرصة " + M3.chance + ' من ' + M3.chances;
+    document.getElementById('min').textContent = M3.minute + "'";
+    document.getElementById('chance').textContent = 'فرصة ' + M3.chance + ' من ' + M3.chances;
+    document.getElementById('rating').textContent = M3.rating.toFixed(1);
+    var d = document.getElementById('dots'), h = '', i;
+    for (i = 0; i < M3.chances; i++) {
+      var c = M3.marks[i] || '';
+      h += '<i class="' + c + '"></i>';
+    }
+    d.innerHTML = h;
   }
 
   // ---- aim gesture: drag from the ball, line follows, release to shoot ----
@@ -723,6 +764,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(function (t) { last = t; requestAnimationFrame(frame); });
+  paintHud();
   window.__fps = function () { return fpsEl.textContent; };
   var demoMode = /[?&]demo/.test(location.search);
   if (demoMode) {
