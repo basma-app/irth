@@ -1537,8 +1537,8 @@ window.Scene = (function () {
     S.camBase = { dx: S.cam.dx, dy: S.cam.dy, z: S.cam.z };
     if (camScale !== 1) { S.cam.z *= camScale; S.camBase.z *= camScale; }
     // a new chance opens on a tight shot that eases out, so the change of scene reads as a cut
-    S.cam.z = S.camBase.z * 1.17;
-    S.cutIn = 0.55;
+    S.cam.z = S.camBase.z * 1.24;
+    S.cutIn = 0.75;
     var b = toPx(sc.ball);
     S.start = { x: b.x, y: b.y };
     S.ballR = L.ballR * (sc.ballScale || 1);
