@@ -1689,6 +1689,12 @@ window.Scene = (function () {
       var wantX = S.camBase.dx + clamp(-(S.start.x - W * 0.5) * panK, -W * 0.145, W * 0.145);
       var wantY = S.camBase.dy + clamp(-(S.start.y - H * 0.74) * 0.10, -H * 0.02, H * 0.02);
       var wantZ = S.camBase.z + Math.min(0.10, Math.abs(offX) * 0.11) + (cutting ? 0.13 : 0);
+      // keep the player carrying the ball inside the frame: a wide pan plus the cut zoom
+      // could otherwise push him off the edge of the screen
+      var projX0 = (S.start.x - W * 0.5) * wantZ + W * 0.5;
+      var projY0 = (S.start.y - H * 0.5) * wantZ + H * 0.5;
+      wantX = clamp(wantX, W * 0.06 - projX0, W * 0.94 - projX0);
+      wantY = clamp(wantY, H * 0.34 - projY0, H * 0.92 - projY0);
       var kx = cutting ? 10.5 : 4.5;
       S.cam.dx = lerp(S.cam.dx, wantX, Math.min(1, dt * kx));
       S.cam.dy = lerp(S.cam.dy, wantY, Math.min(1, dt * 4.5));
