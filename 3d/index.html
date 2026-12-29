@@ -55,6 +55,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   border:0;border-radius:14px;padding:13px}
 #go:active{transform:translateY(1px)}
 .pfoot{margin-top:10px;text-align:center;font-size:10.5px;color:#6f8698}
+
+#ft{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;
+  background:radial-gradient(120% 80% at 50% 0%,rgba(12,40,26,.9),rgba(4,10,8,.97));z-index:22}
+#ft.hide{display:none}
+.frow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#9fb4c6;
+  padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.frow b{font-size:15px;font-weight:900;color:#eef4f8}
+#nextm{margin-top:16px;width:100%;font:inherit;font-size:15px;font-weight:900;color:#06231a;
+  background:linear-gradient(180deg,#9df5c4,#5fd394);border:0;border-radius:14px;padding:13px}
 #fps{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;background:rgba(8,16,24,.72);
   border:1px solid #1e2b38;border-radius:12px;padding:6px 9px;font-size:11.5px;color:#8df0b8;font-weight:800}
 #joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:104px;height:104px;
@@ -107,6 +116,17 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   <span id="rating">6.0</span>
 </div>
 <div id="dots"></div>
+<div id="ft" class="hide">
+  <div class="pcard">
+    <div class="ptitle" style="font-size:22px">نهاية المباراة</div>
+    <div class="psub" id="ftline">—</div>
+    <div class="frow"><span>النتيجة</span><b id="ftscore" style="direction:ltr">0 - 0</b></div>
+    <div class="frow"><span>أهدافك</span><b id="ftgoals">0</b></div>
+    <div class="frow"><span>تقييمك</span><b id="ftrating">6.0</b></div>
+    <div class="frow"><span>سجلك</span><b id="ftrec">0 / 0 / 0</b></div>
+    <button id="nextm">المباراة الجاية</button>
+  </div>
+</div>
 <div id="fps">-- fps</div>
 <div id="joy"><i></i></div>
 <div id="res"></div>
@@ -613,9 +633,34 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     el.style.opacity = '1';
     paintHud();
   }
+  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0 };
+  try { var sv = localStorage.getItem('irth3d.season'); if (sv) SEASON = JSON.parse(sv); } catch (e) {}
+  function saveSeason() { try { localStorage.setItem('irth3d.season', JSON.stringify(SEASON)); } catch (e) {} }
+
+  function fullTime() {
+    var won = M3.score > M3.conceded, drew = M3.score === M3.conceded;
+    SEASON.match++; SEASON.goals += M3.score;
+    if (won) SEASON.w++; else if (drew) SEASON.d++; else SEASON.l++;
+    saveSeason();
+    document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1);
+    document.getElementById('ftscore').textContent = M3.score + ' - ' + M3.conceded;
+    document.getElementById('ftgoals').textContent = M3.score;
+    document.getElementById('ftrating').textContent = M3.rating.toFixed(1);
+    document.getElementById('ftrec').textContent = SEASON.w + ' / ' + SEASON.d + ' / ' + SEASON.l;
+    document.getElementById('ft').classList.remove('hide');
+    M3.phase = 'fulltime';
+  }
+  function newMatch() {
+    document.getElementById('ft').classList.add('hide');
+    M3.chance = 1; M3.minute = 1; M3.score = 0; M3.marks = [];
+    M3.rating = 6.0;
+    resetBall(); paintHud();
+  }
+
   function nextChance() {
     document.getElementById('res').style.opacity = '0';
-    M3.chance = M3.chance >= M3.chances ? 1 : M3.chance + 1;
+    if (M3.chance >= M3.chances) { fullTime(); return; }
+    M3.chance = M3.chance + 1;
     M3.minute = Math.min(90, M3.minute + 9);
     resetBall(); paintHud();
   }
@@ -854,6 +899,8 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     pick('f', document.getElementById('fchips'));
     pick('p', document.getElementById('pchips'));
     pick('d', document.getElementById('dchips'));
+    var nm = document.getElementById('nextm');
+    if (nm) nm.onclick = function () { newMatch(); };
     document.getElementById('go').onclick = function () {
       preEl.classList.add('hide');
       resetBall(); paintHud();
