@@ -47,8 +47,27 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 #pre{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;
   background:radial-gradient(120% 80% at 50% 0%,rgba(12,40,26,.86),rgba(4,10,8,.96));z-index:20}
 #pre.hide{display:none}
-.pcard{width:100%;max-width:330px;background:rgba(10,20,16,.82);border:1px solid #1e3a2b;border-radius:20px;
-  padding:20px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.pcard{width:100%;max-width:336px;background:linear-gradient(180deg,rgba(14,30,23,.92),rgba(6,14,11,.94));
+  border:1px solid #24473a;border-radius:22px;padding:18px 16px 14px;
+  box-shadow:0 26px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(141,240,184,.14)}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.popp{text-align:left;line-height:1.15}
+.popp b{display:block;font-size:12.5px;color:#e7f1f7}
+.popp i{font-style:normal;font-size:10px;color:#8df0b8;letter-spacing:2px}
+.pplayer{display:flex;align-items:center;gap:9px;margin:12px 0 10px;padding:8px 10px;border-radius:13px;
+  background:rgba(255,255,255,.045);border:1px solid rgba(141,240,184,.14)}
+.pnum{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;
+  background:linear-gradient(180deg,#3f7bd6,#1d4ed8);color:#fff;font-weight:900;font-size:14px;direction:ltr}
+.pinfo{flex:1;line-height:1.2}
+.pinfo b{font-size:12px;color:#e7f1f7}
+.pinfo small{display:block;font-size:9.5px;color:#8ba0b3}
+.prate{font-size:17px;font-weight:900;color:#8df0b8;direction:ltr}
+.pbars{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.pbar{display:flex;align-items:center;gap:7px;font-size:10px;color:#9fb4c6}
+.pbar span{min-width:34px}
+.pbar i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;position:relative}
+.pbar i em{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#5fd394,#8df0b8);border-radius:3px}
+.pbar b{font-size:9.5px;color:#8df0b8;direction:ltr;min-width:20px;text-align:left}
 .ptitle{font-size:30px;font-weight:900;letter-spacing:-.5px;color:#eef4f8;display:flex;align-items:baseline;gap:8px}
 .ptitle span{font-size:13px;font-weight:900;color:#0a1a12;background:#8df0b8;border-radius:7px;padding:2px 7px;direction:ltr}
 .psub{font-size:11.5px;color:#8ba0b3;margin:6px 0 16px}
@@ -86,11 +105,18 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 <canvas id="cv"></canvas>
 <div id="pre">
   <div class="pcard">
-    <div class="ptitle">إرث<span>3D</span></div>
+    <div class="phead">
+      <div class="ptitle">إرث<span>3D</span></div>
+      <div class="popp"><b id="poppname">النسور</b><i id="pstars">★★</i></div>
+    </div>
     <div class="psub" id="pmatch">الموسم الأول · المباراة 1 · ١٠ فرص</div>
-    <div class="psub" id="pseason"></div>
-    <div class="psub" id="pbuild" style="opacity:.55;font-size:10px"></div>
-    <div class="psub" id="pattrs"></div>
+    <div class="pplayer">
+      <span class="pnum">10</span>
+      <span class="pinfo"><b>مهاجم</b><small id="pseason"></small></span>
+      <span class="prate" id="prate">6.0</span>
+    </div>
+    <div class="pbars" id="pbars"></div>
+    <div class="psub" id="pbuild" style="opacity:.45;font-size:9.5px;margin:0 0 10px"></div>
     <div class="prow"><span class="plabel">الخطة</span>
       <span class="chips" id="fchips">
         <button class="chip on" data-f="433">4-3-3</button>
@@ -113,7 +139,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       </span>
     </div>
     <button id="go">ابدأ المباراة</button>
-    <div class="pfoot">اسحب من الكورة للتسديد</div>
+    <div class="pfoot">ارسم خط التسديد بإصبعك، أو اضغط ناحية الجول</div>
   </div>
 </div>
 <div class="hud">
@@ -461,7 +487,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-15';
+  var BUILD = '2026-12-29-16';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -705,7 +731,8 @@ html,body{height:100%;background:#06100c;overflow:hidden;
              z: u * u * q.p0.z + 2 * u * f * q.p1.z + f * f * q.p2.z };
   }
 
-  var TACKLE_R = 0.80;   // a defender this close to the ball has won it
+  var TACKLE_R = 0.75;
+  var PRESS_SPD = 4.7;   // a defender this close to the ball has won it
   function loseBall() {
     if (M3.phase !== 'ready' && M3.phase !== 'aim') return;
     aiming = false;
@@ -840,6 +867,24 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   }
   function paintCareer() {
     var opp = oppFor(SEASON.match), el = document.getElementById('pmatch');
+    var on = document.getElementById('poppname');
+    if (on) on.textContent = opp.name;
+    var st = document.getElementById('pstars');
+    if (st) {
+      var n = 1 + Math.round(opp.strength * 4), s2 = '';
+      for (var q = 0; q < 5; q++) s2 += q < n ? '★' : '☆';
+      st.textContent = s2;
+    }
+    var rt = document.getElementById('prate');
+    if (rt) rt.textContent = (M3.rating || 6).toFixed(1);
+    var bars = document.getElementById('pbars');
+    if (bars && SEASON.attrs) {
+      bars.innerHTML = ATTR_KEYS.map(function (k) {
+        var v = SEASON.attrs[k[0]] || 6;
+        return '<div class="pbar"><span>' + k[1] + '</span><i><em style="width:' +
+          Math.round(v / 10 * 100) + '%"></em></i><b>' + v.toFixed(1) + '</b></div>';
+      }).join('');
+    }
     if (el) el.textContent = 'الموسم الأول · المباراة ' + SEASON.match + ' · ضد ' + opp.name + ' · ١٠ فرص';
     var ae = document.getElementById('pattrs');
     if (ae) ae.textContent = attrsLine(SEASON.attrs);
@@ -1121,7 +1166,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
               + clampN((M3.ball.z - od.bz) * (0.15 + 0.75 * closeAmt), -2.8, 2.8);
       }
       var mdx = wantX - od.x, mdz = wantZ - od.z, mdist = Math.hypot(mdx, mdz);
-      var spd = (oi === presserIdx) ? 5.0 : (1.6 + 6.4 * closeAmt);   // the presser closes in about 1.5s from 8m
+      var spd = (oi === presserIdx) ? PRESS_SPD : (1.6 + 6.4 * closeAmt);   // the presser closes in about 1.5s from 8m
       var step = Math.min(mdist, spd * dt);
       if (mdist > 0.0001) { od.x += mdx / mdist * step; od.z += mdz / mdist * step; }
       var ox = od.x, oz = od.z;
@@ -1283,6 +1328,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   window.__aim3 = function (x, h) { M3.phase = 'aim'; M3.aim = { x: x, y: h, z: goalZ }; resolveShot(); };
   window.__aimScreen = function (sx, sy) { var a = aimFromScreen(sx, sy); return a ? JSON.stringify(a) : 'null'; };
   window.__tuneBlock = function (k) { BLOCK_K = k; return BLOCK_K; };
+  window.__tunePress = function (v, r) { PRESS_SPD = v; if (r) TACKLE_R = r; return [PRESS_SPD, TACKLE_R]; };
   window.__setAttrs = function (sho) {
     if (!SEASON.attrs) SEASON.attrs = baseAttrs();
     SEASON.attrs.sho = sho;
@@ -1317,7 +1363,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
             var dP = Math.hypot(player.x - od2.bx, player.z - od2.bz);
             var cA = clampN((8.0 - dP) / 6.0, 0, 1);
             var wX, wZ, spd2;
-            if (dj === pi) { wX = M3.ball.x; wZ = M3.ball.z; spd2 = 5.0; }
+            if (dj === pi) { wX = M3.ball.x; wZ = M3.ball.z; spd2 = PRESS_SPD; }
             else {
               wX = od2.bx + clampN((M3.ball.x - od2.bx) * (0.20 + 0.85 * cA), -2.6, 2.6);
               wZ = od2.bz + clampN((M3.ball.z - od2.bz) * (0.15 + 0.75 * cA), -2.8, 2.8);
