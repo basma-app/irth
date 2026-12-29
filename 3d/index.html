@@ -154,6 +154,19 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     }
     return mesh(o);
   }
+  function cyl(rt, rb, h, seg, col, col2) {
+    var o = [], y0 = -h/2, y1 = h/2, i;
+    for (i = 0; i < seg; i++) {
+      var a0 = i/seg*Math.PI*2, a1 = (i+1)/seg*Math.PI*2;
+      var c = (i % 2 === 0 && col2) ? col2 : col;
+      var t0 = [Math.sin(a0)*rt, y1, Math.cos(a0)*rt], t1 = [Math.sin(a1)*rt, y1, Math.cos(a1)*rt];
+      var b0 = [Math.sin(a0)*rb, y0, Math.cos(a0)*rb], b1 = [Math.sin(a1)*rb, y0, Math.cos(a1)*rb];
+      pushTri(o, b0, b1, t1, c); pushTri(o, b0, t1, t0, c);
+      if (rt > 0.001) pushTri(o, [0,y1,0], t0, t1, col, [0,1,0]);
+      if (rb > 0.001) pushTri(o, [0,y0,0], b1, b0, col2 || col, [0,-1,0]);
+    }
+    return mesh(o);
+  }
   function quadXZ(w, d, col, y) {
     var x=w/2, z=d/2, o=[];
     pushTri(o, [-x,y,-z], [x,y,-z], [x,y,z], col, [0,1,0]);
@@ -207,33 +220,68 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     pushTri(o, [-R,y,-R], [R,60,-R], [-R,60,-R], top, [0,0,1]);
     return mesh(o);
   })();
-  var standWall = box(1, 1, 1, [0.10,0.13,0.17]);
+  var standWall = box(1, 1, 1, [0.20,0.24,0.30]);
   var crowdMesh = (function () {
-    var o = [], cols = [[0.85,0.28,0.30],[0.90,0.82,0.35],[0.30,0.55,0.85],[0.85,0.85,0.88],[0.35,0.75,0.45],[0.75,0.45,0.85]];
-    for (var c = 0; c < 120; c++) {
-      var cx = -pitchW/2 - 1.6 + Math.random() * (pitchW + 3.2);
-      var cy = 5.4 + Math.random() * 3.4;
-      var cz = -pitchL/2 - 5.2 + Math.random() * 2.2;
-      var col = cols[(Math.random() * cols.length) | 0], r = 0.16 + Math.random() * 0.1;
-      var p0 = [cx-r,cy,cz], p1 = [cx+r,cy,cz], p2 = [cx+r,cy+r*2,cz], p3 = [cx-r,cy+r*2,cz];
-      pushTri(o, p0, p1, p2, col, [0,0,1]); pushTri(o, p0, p2, p3, col, [0,0,1]);
+    var o = [], cols = [[0.85,0.28,0.30],[0.90,0.82,0.35],[0.30,0.55,0.85],[0.85,0.85,0.88],[0.35,0.75,0.45],[0.75,0.45,0.85],[0.95,0.55,0.25]];
+    var rows = 9, perRow = 30, zFront = -pitchL/2 - 7.4;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < perRow; c++) {
+        if (Math.random() < 0.12) continue;
+        var cx = -pitchW/2 - 3.5 + (c + Math.random() * 0.6) * ((pitchW + 7) / perRow);
+        var cy = 0.8 + r * 0.34;                     // raked rows climbing the stand
+        var cz = zFront + r * 0.30;
+        var col = cols[(Math.random() * cols.length) | 0], rw = 0.13 + Math.random() * 0.06;
+        pushTri(o, [cx-rw,cy,cz], [cx+rw,cy,cz], [cx+rw,cy+rw*2.4,cz], col, [0,0,1]);
+        pushTri(o, [cx-rw,cy,cz], [cx+rw,cy+rw*2.4,cz], [cx-rw,cy+rw*2.4,cz], col, [0,0,1]);
+      }
     }
     return mesh(o);
   })();
   var goalW = 7.2, goalH = 2.4, goalZ = -pitchL/2;
   var post = box(0.16, goalH, 0.16, M.goal), bar = box(goalW, 0.16, 0.16, M.goal);
 
+  function kitMeshes(shirt, shirt2, shorts, socks, boots) {
+    return {
+      torso: cyl(0.215, 0.185, 0.56, 8, shirt, shirt2),
+      hips: cyl(0.185, 0.175, 0.16, 8, shorts, shorts),
+      shorts: cyl(0.175, 0.16, 0.22, 8, shorts, shorts),
+      thigh: cyl(0.085, 0.075, 0.42, 6, [0.79,0.55,0.39], [0.72,0.49,0.35]),
+      sock: cyl(0.072, 0.062, 0.34, 6, socks, socks),
+      boot: box(0.11, 0.075, 0.26, boots),
+      arm: cyl(0.058, 0.05, 0.30, 6, [0.79,0.55,0.39], [0.72,0.49,0.35]),
+      sleeve: cyl(0.085, 0.07, 0.20, 6, shirt, shirt2),
+      neck: cyl(0.062, 0.07, 0.09, 6, [0.75,0.51,0.36]),
+      head: sphere(0.115, 5, 8, [0.80,0.56,0.40]),
+      hair: sphere(0.118, 4, 8, [0.07,0.07,0.08])
+    };
+  }
+  var KIT = {
+    home: kitMeshes(M.home, [0.24,0.53,0.90], M.homeShorts, [0.92,0.95,0.97], [0.05,0.08,0.11]),
+    away: kitMeshes([0.86,0.24,0.28], [0.94,0.36,0.36], [0.96,0.96,0.96], [0.86,0.24,0.28], [0.05,0.08,0.11]),
+    keep: kitMeshes([0.95,0.78,0.20], [0.99,0.86,0.38], [0.16,0.18,0.22], [0.95,0.78,0.20], [0.05,0.08,0.11])
+  };
   var bodyMesh = box(0.62, 0.95, 0.34, M.home, M.home), headMesh = sphere(0.17, 5, 7, M.skin),
       hairMesh = sphere(0.175, 4, 7, M.hair), legMesh = box(0.17, 0.72, 0.2, M.homeShorts),
       sockMesh = box(0.16, 0.3, 0.18, [0.9,0.93,0.95]),
       bootMesh = box(0.18, 0.1, 0.3, [0.06,0.09,0.12]),
       armMesh = box(0.14, 0.6, 0.14, M.skin);
+  var away = [0.86,0.24,0.28], awayShorts = [0.95,0.95,0.95], keep = [0.95,0.78,0.20];
+  var oppBody = box(0.62, 0.95, 0.34, away, away), oppLeg = box(0.17, 0.72, 0.2, awayShorts),
+      oppSock = box(0.16, 0.3, 0.18, away),
+      keepBody = box(0.64, 0.95, 0.34, keep, keep), keepLeg = box(0.17, 0.72, 0.2, [0.15,0.17,0.2]);
   var ballMesh = sphere(0.22, 6, 8, M.ball);
   var shadowMesh = disc(0.55, 10, M.shadow);
 
   /* ---------- camera + state ---------- */
-  var player = { x: 0, z: 6, yaw: Math.PI, vx: 0, vz: 0 };
-  var camPos = [0, 6.6, 15.4], camAt = [0, 1.0, 5.2];
+  var player = { x: 0, z: -1, yaw: Math.PI, vx: 0, vz: 0 };
+  var opps = [
+    { x: -4.2, z: -9.5, yaw: Math.PI },
+    { x: 1.6, z: -11.0, yaw: Math.PI },
+    { x: 5.4, z: -8.0, yaw: Math.PI },
+    { x: -1.2, z: -15.5, yaw: Math.PI }
+  ];
+  var keeper = { x: 0, z: -23.4, yaw: Math.PI };
+  var camPos = [0, 5.7, 10.6], camAt = [0, 0.9, -4.4];
   var joy = { active: false, dx: 0, dy: 0, id: null };
 
   /* ---------- joystick ---------- */
@@ -285,21 +333,35 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     gl.drawArrays(gl.TRIANGLES, 0, m.n);
   }
 
-  function drawPlayer(px, pz, yaw, phase, moving) {
-    var swing = moving ? Math.sin(phase) * 0.42 : 0;
-    var bob = moving ? Math.abs(Math.sin(phase)) * 0.05 : 0;
-    var y = 0.72 + bob;
-    draw(legMesh, trs(px - 0.16, 0.36, pz + swing*0.18, yaw, 1, 1, 1));
-    draw(legMesh, trs(px + 0.16, 0.36, pz - swing*0.18, yaw, 1, 1, 1));
-    draw(sockMesh, trs(px - 0.16, 0.16, pz + swing*0.18, yaw, 1, 1, 1));
-    draw(sockMesh, trs(px + 0.16, 0.16, pz - swing*0.18, yaw, 1, 1, 1));
-    draw(bootMesh, trs(px - 0.16, 0.05, pz + swing*0.22, yaw, 1, 1, 1));
-    draw(bootMesh, trs(px + 0.16, 0.05, pz - swing*0.22, yaw, 1, 1, 1));
-    draw(bodyMesh, trs(px, y, pz, yaw, 1, 1, 1));
-    draw(armMesh, trs(px - 0.36, y + 0.05, pz - swing*0.22, yaw, 1, 1, 1));
-    draw(armMesh, trs(px + 0.36, y + 0.05, pz + swing*0.22, yaw, 1, 1, 1));
-    draw(headMesh, trs(px, y + 0.66, pz, yaw, 1, 1, 1));
-    draw(hairMesh, trs(px, y + 0.70, pz, yaw, 1, 0.85, 1));
+  function drawPlayer(px, pz, yaw, phase, moving, kit) {
+    var K = KIT[kit || 'home'];
+    var sw = moving ? Math.sin(phase) : 0, sw2 = moving ? Math.sin(phase + Math.PI) : 0;
+    var bob = moving ? Math.abs(Math.sin(phase)) * 0.035 : 0;
+    var hipY = 0.86 + bob;                       // top of the legs
+    // legs: thigh swings from the hip, sock + boot follow
+    function leg(side, swing) {
+      var lx = px + Math.cos(yaw) * side * 0.105, lz = pz - Math.sin(yaw) * side * 0.105;
+      var fz = Math.sin(yaw) * swing * 0.16, fx = Math.cos(yaw) * swing * 0.16;
+      draw(K.thigh, trs(lx + fx * 0.5, hipY - 0.20, lz - fz * 0.5, yaw, 1, 1, 1));
+      draw(K.sock, trs(lx + fx, hipY - 0.52, lz - fz, yaw, 1, 1, 1));
+      draw(K.boot, trs(lx + fx, 0.045, lz - fz - Math.cos(yaw) * 0.06, yaw, 1, 1, 1));
+    }
+    leg(-1, sw); leg(1, sw2);
+    // hips + shorts
+    draw(K.hips, trs(px, hipY + 0.06, pz, yaw, 1, 1, 1));
+    draw(K.shorts, trs(px, hipY - 0.04, pz, yaw, 1, 1, 1));
+    // torso, shoulders
+    draw(K.torso, trs(px, hipY + 0.42, pz, yaw, 1, 1, 1));
+    // arms
+    var ax = Math.cos(yaw) * 0.24, az = -Math.sin(yaw) * 0.24;
+    draw(K.sleeve, trs(px + ax, hipY + 0.52, pz + az, yaw, 1, 1, 1));
+    draw(K.sleeve, trs(px - ax, hipY + 0.52, pz - az, yaw, 1, 1, 1));
+    draw(K.arm, trs(px + ax + Math.sin(yaw) * sw * 0.05, hipY + 0.28, pz + az, yaw, 1, 1, 1));
+    draw(K.arm, trs(px - ax + Math.sin(yaw) * sw2 * 0.05, hipY + 0.28, pz - az, yaw, 1, 1, 1));
+    // neck + head + hair
+    draw(K.neck, trs(px, hipY + 0.74, pz, yaw, 1, 1, 1));
+    draw(K.head, trs(px, hipY + 0.88, pz, yaw, 1, 1, 1));
+    draw(K.hair, trs(px, hipY + 0.915, pz, yaw, 1, 0.82, 1));
   }
 
   /* ---------- loop ---------- */
@@ -322,13 +384,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     if (moving) { phase += dt * 11; player.yaw = Math.atan2(mx, mz); }
 
     // camera follows behind and above, looking slightly ahead of the player
-    var tx = player.x * 0.35, tz = player.z + 9.4, ty = 6.6;
+    var tx = player.x * 0.35, tz = player.z + 10.6, ty = 5.7;
     camPos[0] += (tx - camPos[0]) * Math.min(1, dt * 3.2);
     camPos[1] += (ty - camPos[1]) * Math.min(1, dt * 3.2);
     camPos[2] += (tz - camPos[2]) * Math.min(1, dt * 3.2);
     camAt[0] += (player.x * 0.7 - camAt[0]) * Math.min(1, dt * 4);
-    camAt[1] += (1.0 - camAt[1]) * Math.min(1, dt * 4);
-    camAt[2] += (player.z - 0.8 - camAt[2]) * Math.min(1, dt * 4);
+    camAt[1] += (0.9 - camAt[1]) * Math.min(1, dt * 4);
+    camAt[2] += (player.z - 4.4 - camAt[2]) * Math.min(1, dt * 4);
 
     proj = persp(44 * Math.PI/180, cv.width / cv.height, 0.4, 140);
     view = lookAt(camPos, camAt, [0,1,0]);
@@ -345,7 +407,8 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     for (var li = 0; li < lines.length; li++) draw(lines[li], ident(mat4()), true);
 
     // far stand behind the goal
-    draw(standWall, trs(0, 2.6, -pitchL/2 - 6.6, 0, pitchW + 10, 5.2, 2.4));
+    draw(standWall, trs(0, 2.9, -pitchL/2 - 9.6, 0, pitchW + 12, 5.8, 4.4));
+    draw(standWall, trs(0, 0.35, -pitchL/2 - 5.6, 0, pitchW + 9, 0.7, 0.5));
     draw(crowdMesh, ident(mat4()), true);
     draw(standWall, trs(-pitchW/2 - 5.2, 2.4, 0, 0, 2.4, 4.8, pitchL + 12));
     draw(standWall, trs(pitchW/2 + 5.2, 2.4, 0, 0, 2.4, 4.8, pitchL + 12));
@@ -359,9 +422,17 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     draw(shadowMesh, trs(player.x, 0.02, player.z, 0, 1.15, 1, 1.5), true, 0.34);
-    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.depthMask(true);
 
+    var oi;
+    for (oi = 0; oi < opps.length; oi++) {
+      draw(shadowMesh, trs(opps[oi].x, 0.02, opps[oi].z, 0, 1.0, 1, 1.3), true, 0.30);
+      drawPlayer(opps[oi].x, opps[oi].z, opps[oi].yaw, 0, false, 'away');
+    }
+    draw(shadowMesh, trs(keeper.x, 0.02, keeper.z, 0, 1.0, 1, 1.3), true, 0.30);
+    drawPlayer(keeper.x, keeper.z, keeper.yaw, 0, false, 'keep');
     drawPlayer(player.x, player.z, player.yaw, phase, moving);
+    gl.disable(gl.BLEND);
     draw(ballMesh, trs(player.x + 0.42, 0.22, player.z + 0.55, 0, 1, 1, 1));
 
     // fps
