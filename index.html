@@ -2250,6 +2250,13 @@ window.Scene = (function () {
         var nu = clamp(M.lastU, 0.26, 0.74);
         sc.ball = { u: nu, v: clamp(sc.ball.v, 0.66, 0.88) };
       }
+      if (sc.ball && M.lastPos && sc.kind !== 'penalty' && sc.kind !== 'freekick' && sc.kind !== 'cross') {
+        sc.ball = {
+          u: clamp(M.lastPos.u, 0.20, 0.80),
+          v: clamp(M.lastPos.v, 0.66, 0.88)
+        };
+        sc.hint = sc.hint || 'الكورة معاك — كمّل';
+      }
       if (sc.kind === '1v1' || sc.kind === 'penalty') {
         try { Scene.sfx.crowdSwell(0.06, 1.1); } catch (e) {}
       }
@@ -2363,6 +2370,10 @@ window.Scene = (function () {
         : (o.event === 'block' ? 'اتصدت من المدافع' : 'بره! فرصة ضاعت')));
     M.lastOk = r.ok;
     M.lastKind = sc.kind;
+    try {
+      var bs = Scene.ballStart;
+      if (bs) M.lastPos = { u: bs.x / Math.max(1, window.innerWidth), v: bs.y / Math.max(1, window.innerHeight) };
+    } catch (e) {}
     if (o && typeof o.x === 'number' && typeof o.y === 'number') {
       M.lastU = o.x / Math.max(1, window.innerWidth);
       M.lastV = o.y / Math.max(1, window.innerHeight);
