@@ -467,13 +467,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     return ATTR_KEYS.map(function (k) { return k[1] + ' ' + attrs[k[0]].toFixed(1); }).join(' · ');
   }
   function oppFor(matchNo) {
-    var i = Math.max(0, (matchNo - 1)) % OPP.length;
+    var i = (SEASON && typeof SEASON.oppIdx === 'number') ? SEASON.oppIdx : 0;
+    i = Math.max(0, Math.min(OPP.length - 1, i));
     var strength = i / (OPP.length - 1);              // 0 .. 1
     var diff = strength < 0.34 ? 'easy' : (strength < 0.67 ? 'normal' : 'hard');
     return { name: OPP[i], strength: strength, diff: diff };
   }
 
   // same table as /workspace/football/app.js DIFF
+  var BLOCK_K = 0.35;   // defender block radius = BLOCK_K * DIFF3.blk (2D used 15*s -> 0.75 here)
   var DIFF3 = { easy: { keeper: 0.10, blk: 0.82, label: 'سهل' },
                 normal: { keeper: 0.50, blk: 1.00, label: 'عادي' },
                 hard: { keeper: 1.00, blk: 1.15, label: 'صعب' } };
@@ -640,7 +642,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       if (pz < goalZ + 0.3) break;
       for (var j = 0; j < opps.length; j++) {
         var o = opps[j];
-        if (Math.hypot(px - o.x, pz - o.z) < 0.75 * DIFF3[diffSel].blk && py < 1.7) { first = { event: 'block', s: f * total }; break; }
+        if (Math.hypot(px - o.x, pz - o.z) < BLOCK_K * DIFF3[diffSel].blk && py < 1.7) { first = { event: 'block', s: f * total }; break; }
       }
       if (first) break;
     }
@@ -693,9 +695,10 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     el.style.opacity = '1';
     paintHud();
   }
-  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0, rtSum: 0, rtN: 0, attrs: baseAttrs() };
+  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0, rtSum: 0, rtN: 0, attrs: baseAttrs(), oppIdx: 0 };
   try { var sv = localStorage.getItem('irth3d.season'); if (sv) SEASON = JSON.parse(sv); } catch (e) {}
   if (!SEASON.attrs) SEASON.attrs = baseAttrs();
+  if (typeof SEASON.oppIdx !== 'number') SEASON.oppIdx = 0;
   function saveSeason() { try { localStorage.setItem('irth3d.season', JSON.stringify(SEASON)); } catch (e) {} }
 
   function fullTime() {
@@ -704,6 +707,9 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     SEASON.rtSum = (SEASON.rtSum || 0) + M3.rating; SEASON.rtN = (SEASON.rtN || 0) + 1;
     var grew = growAttrs(SEASON.attrs, M3.score, M3.rating);
     SEASON.attrs = grew.attrs;
+    var mv = won ? 1 : (drew ? 0 : -1);
+    if (won && M3.score - M3.conceded >= 3) mv = 2;          // a thrashing moves the ladder faster
+    SEASON.oppIdx = Math.max(0, Math.min(OPP.length - 1, (SEASON.oppIdx || 0) + mv));
     if (won) SEASON.w++; else if (drew) SEASON.d++; else SEASON.l++;
     saveSeason();
     document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1) +
@@ -1034,6 +1040,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   window.__m3 = M3;
   window.__aim3 = function (x, h) { M3.phase = 'aim'; M3.aim = { x: x, y: h, z: goalZ }; resolveShot(); };
   window.__aimScreen = function (sx, sy) { var a = aimFromScreen(sx, sy); return a ? JSON.stringify(a) : 'null'; };
+  window.__tuneBlock = function (k) { BLOCK_K = k; return BLOCK_K; };
   window.__setAttrs = function (sho) {
     if (!SEASON.attrs) SEASON.attrs = baseAttrs();
     SEASON.attrs.sho = sho;
