@@ -461,7 +461,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-13';
+  var BUILD = '2026-12-29-14';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -1107,12 +1107,16 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       var closeAmt = clampN((8.0 - dToP) / 6.0, 0, 1);           // steps out hard when he gets near
       // one designated presser always closes on the ball, so standing still costs him the chance
       if (oi === presserIdx) closeAmt = Math.max(closeAmt, 0.75);
-      var limX = (oi === presserIdx) ? 7.0 : 2.6, limZ = (oi === presserIdx) ? 7.5 : 2.8;
-      var wantX = od.bx + clampN((M3.ball.x - od.bx) * (0.20 + 0.85 * closeAmt), -limX, limX);
-      var wantZ = od.bz + (reacting ? -0.75 : 0) + Math.sin(now / 1100 + oi) * 0.18
-                + clampN((M3.ball.z - od.bz) * (0.15 + 0.75 * closeAmt), -limZ, limZ);
+      var wantX, wantZ;
+      if (oi === presserIdx) {
+        wantX = M3.ball.x; wantZ = M3.ball.z;        // the presser goes for the ball itself
+      } else {
+        wantX = od.bx + clampN((M3.ball.x - od.bx) * (0.20 + 0.85 * closeAmt), -2.6, 2.6);
+        wantZ = od.bz + (reacting ? -0.75 : 0) + Math.sin(now / 1100 + oi) * 0.18
+              + clampN((M3.ball.z - od.bz) * (0.15 + 0.75 * closeAmt), -2.8, 2.8);
+      }
       var mdx = wantX - od.x, mdz = wantZ - od.z, mdist = Math.hypot(mdx, mdz);
-      var spd = 1.6 + 6.4 * closeAmt;                            // walks, then sprints at him
+      var spd = (oi === presserIdx) ? 5.0 : (1.6 + 6.4 * closeAmt);   // the presser closes in about 1.5s from 8m
       var step = Math.min(mdist, spd * dt);
       if (mdist > 0.0001) { od.x += mdx / mdist * step; od.z += mdz / mdist * step; }
       var ox = od.x, oz = od.z;
