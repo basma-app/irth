@@ -1513,6 +1513,10 @@ window.Scene = (function () {
 
   // how hard the opposition closes you down: a stronger team presses sooner and faster,
   // a weaker one gives you time on the ball
+  // a short cut to our own goal when the opposition score elsewhere in the match
+  var theirT = 0, theirDur = 2.3;
+  function theirGoal() { theirT = theirDur; }
+
   var pressK = 1, pressDelay = 3.0;
   function setPressure(k) {
     pressK = clamp(k > 0 ? k : 1, 0.7, 1.35);
@@ -1786,6 +1790,13 @@ window.Scene = (function () {
       S.start.y = clamp(S.start.y + S.joy.dy * sp * dt * (S.phase === 'loose' ? 0.72 : 0.42), H * 0.56, H * 0.90);
       if (S.hintT < 6) S.hintT = 6;
     }
+    if (theirT > 0 && S.cam) {
+      theirT = Math.max(0, theirT - dt);
+      var tz = (S.camBase ? S.camBase.z : 1) * 1.24;
+      S.cam.z = tz;
+      S.cam.dx = W * 0.5 - L.cx;
+      S.cam.dy = (H * 0.62 - H * 0.5) / tz - (L.goalBottom - H * 0.5);
+    }
     if (typeof S.arriveT === 'number' && S.arriveT > 0) S.arriveT = Math.max(0, S.arriveT - dt);
     if (typeof S.cutIn === 'number' && S.cutIn > 0) {
       S.cutIn = Math.max(0, S.cutIn - dt);
@@ -1986,9 +1997,25 @@ window.Scene = (function () {
       ctx.beginPath(); ctx.arc(tp.x, tp.y, tr, 0, 6.283); ctx.fill();
     }
 
+    if (theirT > 0) {
+      var k = 1 - theirT / theirDur;              // 0 -> 1 over the beat
+      var bx = L.cx + (1 - Math.min(1, k * 2.6)) * L.goalW * 0.55;
+      var by = L.goalBottom - L.goalH * (0.12 + Math.min(1, k * 2.6) * 0.42);
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      drawBall(bx, by, Math.max(3.5, L.goalH * 0.045), k * 6);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 0.18 * (1 - k));
+      ctx.fillStyle = '#ff5d4a';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
     drawTarget(now);
-    drawShadow(bp.x, gy, br * 1.05, 0.3);
-    drawBall(bp.x, bp.y, br, (S.travelled || 0) * 0.02);
+    if (theirT <= 0) {
+      drawShadow(bp.x, gy, br * 1.05, 0.3);
+      drawBall(bp.x, bp.y, br, (S.travelled || 0) * 0.02);
+    }
     drawPath();
     drawAimPct();
     drawRoof();
@@ -2024,6 +2051,7 @@ window.Scene = (function () {
   return {
     resize: resize,
     setCamScale: setCamScale,
+    theirGoal: theirGoal,
     setPressure: setPressure,
     start: function (sc, cb) { resize(); onOutcome = cb; setScenario(sc); },
     get cam() { return S.cam; },
@@ -2448,11 +2476,11 @@ window.Scene = (function () {
   function startMatch() {
     try { Scene.setCamScale(G.s.cam === 'near' ? 1.14 : 1); } catch (e) {}
     var opp = oppTeam();
+    if (!opp) { endSeason(); return; }
     try {
       var mt = myTeam();
       Scene.setPressure(1 + ((opp.str - mt.str) / 55));
     } catch (e) {}
-    if (!opp) { endSeason(); return; }
     var me = myTeam();
     var scs = pickScenarios(G.s.pos, G.s.diff);
     if (G.s.matchMode === 'flow') {
@@ -2560,6 +2588,7 @@ window.Scene = (function () {
         M.oppGoals++;
         flashScore('bad');
         banner('هدف للخصم', '#ff8d7a');
+        try { Scene.theirGoal(); } catch (e) {}
         try { Scene.sfx.ooh(); } catch (e) {}
       }
       M.evIdx++;
