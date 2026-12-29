@@ -81,6 +81,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   <div class="pcard">
     <div class="ptitle">إرث<span>3D</span></div>
     <div class="psub">الموسم الأول · مباراة ودية · ١٠ فرص</div>
+    <div class="psub" id="pseason"></div>
     <div class="prow"><span class="plabel">الخطة</span>
       <span class="chips" id="fchips">
         <button class="chip on" data-f="433">4-3-3</button>
@@ -639,13 +640,14 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     el.style.opacity = '1';
     paintHud();
   }
-  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0 };
+  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0, rtSum: 0, rtN: 0 };
   try { var sv = localStorage.getItem('irth3d.season'); if (sv) SEASON = JSON.parse(sv); } catch (e) {}
   function saveSeason() { try { localStorage.setItem('irth3d.season', JSON.stringify(SEASON)); } catch (e) {} }
 
   function fullTime() {
     var won = M3.score > M3.conceded, drew = M3.score === M3.conceded;
     SEASON.match++; SEASON.goals += M3.score;
+    SEASON.rtSum = (SEASON.rtSum || 0) + M3.rating; SEASON.rtN = (SEASON.rtN || 0) + 1;
     if (won) SEASON.w++; else if (drew) SEASON.d++; else SEASON.l++;
     saveSeason();
     document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1);
@@ -659,7 +661,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   function newMatch() {
     document.getElementById('ft').classList.add('hide');
     M3.chance = 1; M3.minute = 1; M3.score = 0; M3.conceded = 0; M3.marks = [];
-    M3.rating = 6.0;
+    M3.rating = SEASON.rtN ? Math.max(5.2, Math.min(8.2, SEASON.rtSum / SEASON.rtN)) : 6.0;
     resetBall(); paintHud();
   }
 
@@ -669,6 +671,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     M3.chance = M3.chance + 1;
     M3.minute = Math.min(90, M3.minute + 9);
     resetBall(); paintHud();
+  }
+  function paintSeason() {
+    var el = document.getElementById('pseason');
+    if (!el) return;
+    if (!SEASON.rtN) { el.textContent = 'أول مباراة في الموسم'; return; }
+    el.textContent = 'سجلك: ' + SEASON.w + ' فوز · ' + SEASON.d + ' تعادل · ' + SEASON.l +
+      ' خسارة · متوسط تقييمك ' + (SEASON.rtSum / SEASON.rtN).toFixed(1);
   }
   function paintHud() {
     document.getElementById('score').textContent = M3.score + ' - ' + M3.conceded;
@@ -880,6 +889,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   requestAnimationFrame(function (t) { last = t; requestAnimationFrame(frame); });
   paintHud();
   window.__fps = function () { return fpsEl.textContent; };
+  paintSeason();
   var demoMode = /[?&]demo/.test(location.search);
   var preEl = document.getElementById('pre');
   if (demoMode && preEl) preEl.classList.add('hide');
