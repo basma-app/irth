@@ -167,6 +167,28 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     }
     return mesh(o);
   }
+  var SEG = {0:'abcdef',1:'bc',2:'abdeg',3:'abcdg',4:'bcfg',5:'acdfg',6:'acdefg',7:'abc',8:'abcdefg',9:'abcdfg'};
+  function numMesh(two, col) {
+    var o = [], t = 0.026, h = 0.30, w = 0.155, z = -0.215, gap = 0.055;
+    function rect(cx, cy, rw, rh) {
+      pushTri(o, [cx-rw,cy-rh,z], [cx+rw,cy-rh,z], [cx+rw,cy+rh,z], col, [0,0,-1]);
+      pushTri(o, [cx-rw,cy-rh,z], [cx+rw,cy+rh,z], [cx-rw,cy+rh,z], col, [0,0,-1]);
+    }
+    function digit(n, cx, cy) {
+      var on = SEG[n] || '', hw = w/2, hh = h/2;
+      if (on.indexOf('a') > -1) rect(cx, cy+hh, hw, t);
+      if (on.indexOf('d') > -1) rect(cx, cy-hh, hw, t);
+      if (on.indexOf('g') > -1) rect(cx, cy, hw, t);
+      if (on.indexOf('b') > -1) rect(cx+hw, cy+hh/2, t, hh/2);
+      if (on.indexOf('c') > -1) rect(cx+hw, cy-hh/2, t, hh/2);
+      if (on.indexOf('f') > -1) rect(cx-hw, cy+hh/2, t, hh/2);
+      if (on.indexOf('e') > -1) rect(cx-hw, cy-hh/2, t, hh/2);
+    }
+    digit(two % 10, two > 9 ? w/2 + gap/2 : 0, 0);
+    if (two > 9) digit(Math.floor(two / 10) % 10, -(w/2 + gap/2), 0);
+    return mesh(o);
+  }
+  var NUM = { home: numMesh(10, [0.96,0.97,0.99]), away: numMesh(4, [0.97,0.97,0.98]), keep: numMesh(1, [0.10,0.12,0.15]) };
   function quadXZ(w, d, col, y) {
     var x=w/2, z=d/2, o=[];
     pushTri(o, [-x,y,-z], [x,y,-z], [x,y,z], col, [0,1,0]);
@@ -379,6 +401,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     draw(K.shorts, trs(px, hipY - 0.04, pz, yaw, 1, 1, 1));
     // torso, shoulders
     draw(K.torso, trs(px, hipY + 0.42, pz, yaw, 1, 1, 1));
+    draw(NUM[kit || 'home'], trs(px, hipY + 0.44, pz, yaw, 1, 1, 1), true);
     // arms
     var ax = Math.cos(yaw) * 0.24, az = -Math.sin(yaw) * 0.24;
     draw(K.sleeve, trs(px + ax, hipY + 0.52, pz + az, yaw, 1, 1, 1));
