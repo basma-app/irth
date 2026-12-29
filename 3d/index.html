@@ -925,15 +925,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 
     // camera follows behind and above, looking slightly ahead of the player
     var shotLift = (M3.phase === 'shot' || M3.phase === 'result') ? 0.85 : 0;
-    var tx = player.x * 0.35, tz = player.z + 10.6, ty = 5.9 + shotLift;
+    var tx = player.x * 0.15, tz = player.z + 10.6, ty = 5.9 + shotLift;
     camPos[0] += (tx - camPos[0]) * Math.min(1, dt * 3.2);
     camPos[1] += (ty - camPos[1]) * Math.min(1, dt * 3.2);
     camPos[2] += (tz - camPos[2]) * Math.min(1, dt * 3.2);
-    camAt[0] += (player.x * 0.7 - camAt[0]) * Math.min(1, dt * 4);
+    camAt[0] += (player.x * 0.40 - camAt[0]) * Math.min(1, dt * 4);
     camAt[1] += ((1.1 - shotLift * 0.16) - camAt[1]) * Math.min(1, dt * 4);
     camAt[2] += (player.z - 3.6 - camAt[2]) * Math.min(1, dt * 4);
 
-    proj = persp(44 * Math.PI/180, cv.width / cv.height, 0.4, 140);
+    proj = persp(56 * Math.PI/180, cv.width / cv.height, 0.4, 140);
     view = lookAt(camPos, camAt, [0,1,0]);
 
     gl.clearColor(0.055, 0.085, 0.135, 1);
