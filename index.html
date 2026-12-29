@@ -1394,6 +1394,7 @@ window.Scene = (function () {
     camCut = (camCut + 1 + ((Math.random() * 2) | 0)) % CAM_CUTS.length;
     var cc = CAM_CUTS[camCut];
     S.cam = { dx: cc.dx * W, dy: cc.dy * H, z: cc.z, r: cc.r };
+    S.camBase = { dx: S.cam.dx, dy: S.cam.dy };
     var b = toPx(sc.ball);
     S.start = { x: b.x, y: b.y };
     S.ballR = L.ballR * (sc.ballScale || 1);
@@ -1601,6 +1602,12 @@ window.Scene = (function () {
   }
 
   function update(dt, now) {
+    if (S.cam && S.camBase && S.phase === 'draw' && S.sc) {
+      var wantX = S.camBase.dx + clamp(-(S.start.x - W * 0.5) * 0.30, -W * 0.075, W * 0.075);
+      var wantY = S.camBase.dy + clamp(-(S.start.y - H * 0.74) * 0.10, -H * 0.02, H * 0.02);
+      S.cam.dx = lerp(S.cam.dx, wantX, Math.min(1, dt * 4.5));
+      S.cam.dy = lerp(S.cam.dy, wantY, Math.min(1, dt * 4.5));
+    }
     if (S.joy && S.joy.active && S.phase === 'draw' && S.sc) {
       var sp = W * 0.55;
       S.start.x = clamp(S.start.x + S.joy.dx * sp * dt, W * 0.13, W * 0.87);
