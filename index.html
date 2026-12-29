@@ -2478,6 +2478,18 @@ window.Scene = (function () {
         seq.push(src ? Object.assign({}, src) : seq[0]);
       }
       scs = seq.slice(0, want);
+      // who you are playing changes the kind of chances you get: a stronger side squeezes you out of
+      // the cleanest chance of the match, a weaker side leaves you a penalty you would not otherwise get
+      var gap = opp.str - me.str;
+      if (gap > 8) {
+        var pk1 = scs.findIndex(function (c) { return c.kind === 'penalty'; });
+        var tight = all.filter(function (c) { return c.kind === '1v1'; })[0];
+        if (pk1 >= 0 && tight) scs[pk1] = Object.assign({}, tight);
+      } else if (gap < -8) {
+        var k2 = scs.findIndex(function (c) { return c.kind === '1v1'; });
+        var easy = all.filter(function (c) { return c.kind === 'penalty'; })[0];
+        if (k2 >= 0 && easy) scs[k2] = Object.assign({}, easy);
+      }
       var mins = [3, 11, 18, 26, 33, 41, 49, 57, 66, 76, 84];
       scs.forEach(function (c, i) { c.minute = mins[i] || 84; });
     }
