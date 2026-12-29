@@ -124,6 +124,53 @@ input:focus{outline:none;border-color:#2fbf71}
   background:rgba(4,8,10,.74);z-index:20;padding:16px}
 #err{position:fixed;left:0;right:0;bottom:0;background:#3a0d0d;color:#ffd7d2;font-size:11px;
   padding:6px 10px;display:none;z-index:99;white-space:pre-wrap;direction:ltr}
+
+/* ---------- pre-match flow ---------- */
+.pmBars{display:flex;gap:6px;margin:10px 0 14px}
+.pmBars i{flex:1;height:4px;border-radius:3px;background:#1b2a37}
+.pmBars i.on{background:linear-gradient(90deg,#5be08e,#2fbf71)}
+.pmPage{animation:pmIn .28s ease both}
+@keyframes pmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pmSquad{padding:8px 10px}
+.pmRow{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid #16222d}
+.pmRow:last-child{border-bottom:0}
+.pmNum{width:26px;height:26px;border-radius:9px;background:#132230;color:#cfe3ff;font-weight:800;
+  font-size:12.5px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.pmPos{width:34px;font-size:11.5px;color:#7f97ab;flex:0 0 auto}
+.pmNm{flex:1;font-size:14px;font-weight:700}
+.pmRt{font-size:12.5px;color:#8ba0b3;font-weight:800}
+.pmRow.me{background:linear-gradient(90deg,rgba(91,224,142,.16),rgba(91,224,142,0));
+  border-radius:12px;margin:2px -6px;padding-right:8px;padding-left:8px}
+.pmRow.me .pmNum{background:#2fbf71;color:#08120c}
+.pmRow.me .pmNm{color:#8df0b8}
+.pmTalkTtl{margin:16px 2px 8px}
+.pmTalk{display:flex;gap:10px}
+.pmOpt{flex:1;background:linear-gradient(180deg,#12202b,#0d1721);border:1px solid #22323f;
+  border-radius:16px;padding:13px 12px;cursor:pointer;text-align:right;font-family:inherit;color:inherit}
+.pmOpt.on{border-color:#2fbf71;box-shadow:0 0 0 1px rgba(47,191,113,.5),0 10px 26px rgba(47,191,113,.16)}
+.pmOpt b{display:block;font-size:15.5px;margin-bottom:3px}
+.pmOpt span{display:block;font-size:11.5px;color:#8ba0b3;line-height:1.5;min-height:34px}
+.pmOpt em{display:block;font-style:normal;font-weight:800;font-size:13px;margin-top:6px}
+.pmForms{display:flex;gap:9px;margin-bottom:12px}
+.pmForm{flex:1;background:linear-gradient(180deg,#12202b,#0d1721);border:1px solid #22323f;border-radius:15px;
+  padding:9px 6px 8px;cursor:pointer;font-family:inherit;color:inherit}
+.pmForm.on{border-color:#2fbf71;box-shadow:0 0 0 1px rgba(47,191,113,.5)}
+.pmForm .pc{position:relative;height:74px;border-radius:9px;margin-bottom:6px;
+  background:linear-gradient(180deg,#173a24,#0f2a1a);border:1px solid #1e4630}
+.pmForm .pc i{position:absolute;width:7px;height:7px;border-radius:50%;background:#cfe3ff;
+  transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.pmForm .pc i.g{background:#ffd479}
+.pmForm .fn{font-size:12px;font-weight:800;text-align:center;color:#cfe3ff}
+.pmPlans{display:flex;gap:9px;margin-bottom:12px}
+.pmPlan{flex:1;background:linear-gradient(180deg,#12202b,#0d1721);border:1px solid #22323f;border-radius:15px;
+  padding:12px 8px;cursor:pointer;font-family:inherit;color:inherit;text-align:center}
+.pmPlan.on{border-color:#2fbf71;box-shadow:0 0 0 1px rgba(47,191,113,.5)}
+.pmPlan b{display:block;font-size:14px;margin-bottom:4px}
+.pmPlan span{display:block;font-size:10.5px;color:#8ba0b3;line-height:1.45}
+.pmSeg{display:flex;gap:8px;margin-top:8px}
+.pmSeg button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid #22323f;background:#0f1a24;
+  color:#cfe3ff;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.pmSeg button.on{background:linear-gradient(180deg,#5be08e,#2fbf71);color:#08120c;border-color:#2fbf71}
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#070d10">
@@ -482,28 +529,40 @@ input:focus{outline:none;border-color:#2fbf71}
 
   <!-- ================= PRE-MATCH ================= -->
   <section id="s-prematch" class="screen">
-    <div class="brand" style="padding-top:5vh">
-      <div class="logo">⚽</div>
-      <h1 id="pmTitle" style="font-size:26px">الماتش الجاي</h1>
-      <p class="tiny" id="pmSub" style="margin-top:8px">—</p>
+    <div class="tiny" id="pmStep" style="margin-top:4px">١ من ٣</div>
+    <div class="pmBars" id="pmBars"><i class="on"></i><i></i><i></i></div>
+    <h1 class="h1" id="pmTitle">غرفة الملابس</h1>
+    <p class="tiny" id="pmSub" style="margin-top:6px">—</p>
+
+    <div class="pmPage" id="pmP1">
+      <div class="card pmSquad" id="pmSquad" style="margin-top:14px"></div>
+      <div class="h2 pmTalkTtl">كلمة قبل الماتش</div>
+      <div class="pmTalk" id="pmTalk"></div>
+      <p class="tiny" id="pmTalkHint" style="margin-top:9px">—</p>
     </div>
-    <div class="card" style="margin-top:16px">
-      <div class="row between" style="align-items:center">
-        <div style="text-align:center;flex:1">
-          <div class="crest" id="pmBadgeA" style="margin:0 auto 8px">🏠</div>
-          <div class="h2" id="pmNameA">—</div>
-          <div class="tiny" id="pmRateA">—</div>
+
+    <div class="pmPage" id="pmP2" style="display:none">
+      <div class="pmForms" id="pmForms" style="margin-top:14px"></div>
+      <div class="card"><div class="list" id="pmLineup"></div></div>
+    </div>
+
+    <div class="pmPage" id="pmP3" style="display:none">
+      <div class="pmPlans" id="pmPlans" style="margin-top:14px"></div>
+      <div class="card"><div class="list" id="pmH2H"></div></div>
+      <div class="card">
+        <div class="h2" style="margin-bottom:2px">الإعدادات</div>
+        <div class="tiny">الصعوبة</div>
+        <div class="pmSeg" id="pmDiff">
+          <button data-v="easy">سهل</button><button data-v="normal">عادي</button><button data-v="hard">صعب</button>
         </div>
-        <div class="mut" style="font-weight:800">ضد</div>
-        <div style="text-align:center;flex:1">
-          <div class="crest" id="pmBadgeB" style="margin:0 auto 8px">✈️</div>
-          <div class="h2" id="pmNameB">—</div>
-          <div class="tiny" id="pmRateB">—</div>
+        <div class="tiny" style="margin-top:12px">الكاميرا</div>
+        <div class="pmSeg" id="pmCam">
+          <button data-v="near">قريبة</button><button data-v="far">بعيدة</button>
         </div>
       </div>
     </div>
-    <div class="card"><div class="list" id="pmList"></div></div>
-    <button class="btn" id="btnKickoff">ابدأ الماتش</button>
+
+    <button class="btn" id="btnKickoff" style="margin-top:14px">التالي</button>
     <button class="btn alt" id="btnPmBack" style="margin-top:10px">رجوع</button>
   </section>
 
@@ -1449,6 +1508,9 @@ window.Scene = (function () {
   ];
   var camCut = -1;
 
+  var camScale = 1;
+  function setCamScale(k) { camScale = (k > 0 ? k : 1); }
+
   /* ---------------- scenario ---------------- */
   function setScenario(sc) {
     if (sc && sc.colors && (S.homeColor !== sc.colors.mate || S.awayColor !== sc.colors.opp)) {
@@ -1473,6 +1535,7 @@ window.Scene = (function () {
     var cc = CAM_CUTS[camCut];
     S.cam = { dx: cc.dx * W, dy: cc.dy * H, z: cc.z, r: cc.r };
     S.camBase = { dx: S.cam.dx, dy: S.cam.dy, z: S.cam.z };
+    if (camScale !== 1) { S.cam.z *= camScale; S.camBase.z *= camScale; }
     var b = toPx(sc.ball);
     S.start = { x: b.x, y: b.y };
     S.ballR = L.ballR * (sc.ballScale || 1);
@@ -1936,6 +1999,7 @@ window.Scene = (function () {
 
   return {
     resize: resize,
+    setCamScale: setCamScale,
     start: function (sc, cb) { resize(); onOutcome = cb; setScenario(sc); },
     get cam() { return S.cam; },
     get ballStart() { return S.start; },
@@ -2353,6 +2417,7 @@ window.Scene = (function () {
   }
 
   function startMatch() {
+    try { Scene.setCamScale(G.s.cam === 'near' ? 1.14 : 1); } catch (e) {}
     var opp = oppTeam();
     if (!opp) { endSeason(); return; }
     var me = myTeam();
@@ -3136,37 +3201,183 @@ window.Scene = (function () {
     return clamp(Math.round(48 + (t.str - 45) * 1.15), 40, 88);
   }
 
+  var PM = { step: 1, talk: null, form: '4-3-3', plan: 'bal', cam: 'far' };
+  var PM_FORMS = {
+    '4-3-3': [[50,8],[22,26],[44,26],[56,26],[78,26],[30,46],[50,46],[70,46],[26,66],[74,66],[50,70]],
+    '4-4-2': [[50,8],[22,26],[44,26],[56,26],[78,26],[22,46],[44,46],[56,46],[78,46],[40,68],[60,68]],
+    '3-5-2': [[50,8],[32,26],[50,26],[68,26],[18,46],[38,46],[50,46],[62,46],[82,46],[40,68],[60,68]]
+  };
+
+  function squadOf() {
+    var s = G.s, me = myTeam();
+    if (s._squad && s._squadTeam === me.name) return s._squad;
+    var pool = ['سالم', 'مروان', 'كريم', 'ياسين', 'بدر', 'شادي', 'طارق', 'منصور', 'زياد', 'حسام',
+                'عمر', 'نادر', 'رامي', 'فارس', 'أنس', 'مصطفى', 'حسن', 'إبراهيم'];
+    var pos = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CM', 'AM', 'RW', 'LW', s.pos || 'ST'];
+    var nums = [1, 2, 4, 5, 3, 6, 8, 10, 7, 11, s.shirt || 9];
+    var base = strengthRating(me);
+    var arr = pos.map(function (p, i) {
+      var seed = (me.name.length * 37 + i * 23) % 97;
+      var isMe = i === pos.length - 1;
+      return {
+        num: isMe ? (s.shirt || 9) : nums[i],
+        pos: p,
+        name: isMe ? s.name : pool[(seed + i) % pool.length],
+        rate: clamp(base + ((seed % 13) - 6) + (isMe ? Math.round((s.player.level - 1) * 0.6) : 0), 40, 99),
+        me: isMe
+      };
+    });
+    var taken = {};
+    arr.forEach(function (p) { if (p.me) taken[p.num] = 1; });
+    arr.forEach(function (p) {
+      if (p.me) return;
+      while (taken[p.num]) p.num++;
+      taken[p.num] = 1;
+    });
+    arr.sort(function (a, b) { return a.num - b.num; });
+    s._squad = arr; s._squadTeam = me.name;
+    return arr;
+  }
+
+  function talkOpts() {
+    var s = G.s, me = myTeam(), opp = oppTeam();
+    var edge = (me.str - opp.str) / 5;
+    var coach = s.rel.coach;
+    var fire = clamp(Math.round(50 + coach * 0.26 + edge), 24, 89);
+    var calm = clamp(Math.round(56 + (100 - coach) * 0.14 + edge * 0.6), 24, 89);
+    return [
+      { id: 'fire', t: 'حمّسهم', d: '«دي ماتش الموسم، متسبهاش»', p: fire, c: '#ffd479' },
+      { id: 'calm', t: 'هدّيهم', d: '«العبوا بارتياح، خدوا وقتكم»', p: calm, c: '#8df0b8' }
+    ];
+  }
+
+  function pmPaint() {
+    var s = G.s, me = myTeam(), opp = oppTeam(), fx = myFixture();
+    var home = fx ? (fx[0] === s.myIdx) : true;
+    $('pmStep').textContent = ['١ من ٣', '٢ من ٣', '٣ من ٣'][PM.step - 1];
+    var bars = $('pmBars').children;
+    for (var i = 0; i < bars.length; i++) bars[i].className = i < PM.step ? 'on' : '';
+    $('pmP1').style.display = PM.step === 1 ? 'block' : 'none';
+    $('pmP2').style.display = PM.step === 2 ? 'block' : 'none';
+    $('pmP3').style.display = PM.step === 3 ? 'block' : 'none';
+    $('btnKickoff').textContent = PM.step === 3 ? 'ابدأ الماتش' : 'التالي';
+    $('pmSub').textContent = (home ? 'على أرضك' : 'برّه') + ' ضد ' + opp.name +
+      ' · ' + (DIV_NAME[s.div] || '') + ' · الجولة ' + toAr(s.league.round + 1) + ' من 7';
+
+    if (PM.step === 1) {
+      $('pmTitle').textContent = 'غرفة الملابس';
+      var sq = squadOf(), box = $('pmSquad');
+      box.innerHTML = '';
+      sq.forEach(function (p) {
+        var d = document.createElement('div');
+        d.className = 'pmRow' + (p.me ? ' me' : '');
+        d.innerHTML = '<span class="pmNum">' + toAr(p.num) + '</span>' +
+          '<span class="pmPos">' + p.pos + '</span>' +
+          '<span class="pmNm">' + p.name + (p.me ? ' (أنت)' : '') + '</span>' +
+          '<span class="pmRt">' + toAr(p.rate) + '</span>';
+        box.appendChild(d);
+      });
+      var opts = talkOpts(), tw = $('pmTalk');
+      tw.innerHTML = '';
+      opts.forEach(function (o) {
+        var b = document.createElement('button');
+        b.className = 'pmOpt' + (PM.talk === o.id ? ' on' : '');
+        b.innerHTML = '<b>' + o.t + '</b><span>' + o.d + '</span>' +
+          '<em style="color:' + o.c + '">نسبة النجاح ' + toAr(o.p) + '%</em>';
+        b.onclick = function () { PM.talk = o.id; pmPaint(); };
+        tw.appendChild(b);
+      });
+      $('pmTalkHint').textContent = PM.talk
+        ? (PM.talk === 'fire' ? 'الكلام الحامي بيلهب الفريق بس بيزود التوتر.' : 'الكلام الهادي بيقلل الغلطات بس ممكن يقلل الشرسة.')
+        : 'اختار كلمة واحدة قبل ما تدخل.';
+    }
+
+    if (PM.step === 2) {
+      $('pmTitle').textContent = 'التشكيل';
+      var fm = $('pmForms');
+      fm.innerHTML = '';
+      Object.keys(PM_FORMS).forEach(function (key) {
+        var b = document.createElement('button');
+        b.className = 'pmForm' + (PM.form === key ? ' on' : '');
+        var dots = PM_FORMS[key].map(function (xy, idx) {
+          return '<i class="' + (idx === 0 ? 'g' : '') + '" style="left:' + xy[0] + '%;top:' + xy[1] + '%"></i>';
+        }).join('');
+        b.innerHTML = '<div class="pc">' + dots + '</div><div class="fn">' + key + '</div>';
+        b.onclick = function () { PM.form = key; pmPaint(); };
+        fm.appendChild(b);
+      });
+      var lu = $('pmLineup'), byPos = {};
+      squadOf().forEach(function (p) { (byPos[p.pos] = byPos[p.pos] || []).push(p); });
+      lu.innerHTML = '';
+      var order = ['GK', 'RB', 'CB', 'LB', 'CM', 'AM', 'RW', 'LW', s.pos || 'ST'];
+      var seen = {};
+      order.forEach(function (pos) {
+        (byPos[pos] || []).forEach(function (p, i) {
+          if (seen[p.name]) return;
+          seen[p.name] = 1;
+          var d = document.createElement('div');
+          d.className = 'it';
+          d.innerHTML = '<span>' + p.name + ' · ' + p.pos + '</span><b>' + toAr(p.num) + '</b>';
+          lu.appendChild(d);
+        });
+      });
+    }
+
+    if (PM.step === 3) {
+      $('pmTitle').textContent = 'خطة الماتش';
+      var plans = [
+        { id: 'def', t: 'دفاعي', d: 'كتلة ورا وكرات مرتدة' },
+        { id: 'bal', t: 'متوازن', d: 'زي ما هو، من غير مخاطرة' },
+        { id: 'att', t: 'هجومي', d: 'ضغط عالي وفرص أكتر' }
+      ];
+      var pl = $('pmPlans');
+      pl.innerHTML = '';
+      plans.forEach(function (o) {
+        var b = document.createElement('button');
+        b.className = 'pmPlan' + (PM.plan === o.id ? ' on' : '');
+        b.innerHTML = '<b>' + o.t + '</b><span>' + o.d + '</span>';
+        b.onclick = function () { PM.plan = o.id; pmPaint(); };
+        pl.appendChild(b);
+      });
+      var h2h = $('pmH2H');
+      var rows = [
+        ['تقييمك', toAr(strengthRating(me)) + ' ضد ' + toAr(strengthRating(opp))],
+        ['آخر مواجهة', (s.h2h && s.h2h[opp.name]) ? s.h2h[opp.name] : 'أول مواجهة بينكم'],
+        ['الكوتش', toAr(Math.round(s.rel.coach)) + ' / 100'],
+        ['كلمتك', PM.talk === 'fire' ? 'حمّسهم' : (PM.talk === 'calm' ? 'هدّيهم' : 'لسه ما اخترتش')],
+        ['التشكيل', PM.form]
+      ];
+      h2h.innerHTML = '';
+      rows.forEach(function (r) {
+        var d = document.createElement('div');
+        d.className = 'it';
+        d.innerHTML = '<span>' + r[0] + '</span><b>' + r[1] + '</b>';
+        h2h.appendChild(d);
+      });
+      var diff = $('pmDiff').children, cam = $('pmCam').children, i2;
+      for (i2 = 0; i2 < diff.length; i2++) diff[i2].className = diff[i2].getAttribute('data-v') === s.diff ? 'on' : '';
+      for (i2 = 0; i2 < cam.length; i2++) cam[i2].className = cam[i2].getAttribute('data-v') === PM.cam ? 'on' : '';
+    }
+  }
+
   function showPrematch() {
     var s = G.s, fx = myFixture();
     if (!fx) { endSeason(); return; }
-    var me = myTeam(), opp = oppTeam();
-    var home = fx[0] === s.myIdx;
-    $('pmBadgeA').textContent = home ? '🏠' : '✈️';
-    $('pmNameA').textContent = me.name;
-    $('pmRateA').textContent = 'تقييم ' + toAr(strengthRating(me)) + ' · ' + toAr(me.pts) + ' نقطة';
-    $('pmBadgeB').textContent = home ? '✈️' : '🏠';
-    $('pmNameB').textContent = opp.name;
-    $('pmRateB').textContent = 'تقييم ' + toAr(strengthRating(opp)) + ' · ' + toAr(opp.pts) + ' نقطة';
-    $('pmTitle').textContent = home ? 'على أرضك' : 'برّه';
-    $('pmSub').textContent = DIV_NAME[s.div] + ' · الجولة ' + toAr(s.league.round + 1) + ' من 7';
-    var w = WEATHER[s.weather] || WEATHER[0];
-    var list = $('pmList'); list.innerHTML = '';
-    function row(a, b) {
-      var d = document.createElement('div'); d.className = 'it';
-      d.innerHTML = '<span>' + a + '</span><b>' + b + '</b>';
-      list.appendChild(d);
-    }
-    row('الجو', w.icon + ' ' + w.name + ' في ' + myCity());
-    row('مستواك', 'مستوى ' + toAr(s.player.level) + ' · رقم ' + toAr(s.shirt));
-    row('الكوتش', toAr(Math.round(s.rel.coach)) + ' / 100');
-    row('لو كسبت', '+' + toAr(3) + ' نقاط في الجدول · مكافأة هدف ' + toAr(s.contract.goalBonus || 1) + ' ألف');
-    row('الخصم', toAr(strengthRating(opp)) + ' تقييم · ' + (opp.str > me.str ? 'أقوى منك' : 'في متناولك'));
-    var before = tablePos(me), oldPts = me.pts;
-    me.pts = oldPts + 3;
-    var afterWin = tablePos(me);
-    me.pts = oldPts;
-    row('لو كسبت', 'من المركز ' + toAr(before) + ' لـ ' + toAr(afterWin) + (afterWin < before ? ' — قفزة في الجدول' : ''));
+    PM.step = 1;
+    if (!PM.talk) PM.talk = null;
     show('s-prematch');
+    pmPaint();
+  }
+
+  function pmPrimary() {
+    if (PM.step < 3) { PM.step++; pmPaint(); return; }
+    var s = G.s;
+    if (PM.talk === 'fire') s.rel.coach = clamp(s.rel.coach + 3, 0, 100);
+    if (PM.talk === 'calm') s.rel.coach = clamp(s.rel.coach + 1, 0, 100);
+    s.formation = PM.form;
+    s.plan = PM.plan;
+    s.talk = PM.talk;
+    startMatch();
   }
 
   /* ---------------- kit room ---------------- */
@@ -3580,8 +3791,21 @@ window.Scene = (function () {
     };
 
     $('btnPlay').onclick = function () { showPrematch(); };
-    $('btnKickoff').onclick = function () { startMatch(); };
-    $('btnPmBack').onclick = function () { renderHub(); };
+    $('btnKickoff').onclick = function () { pmPrimary(); };
+    $('btnPmBack').onclick = function () {
+      if (PM.step > 1) { PM.step--; pmPaint(); } else { renderHub(); }
+    };
+    Array.prototype.forEach.call($('pmDiff').children, function (b) {
+      b.onclick = function () { G.s.diff = b.getAttribute('data-v'); pmPaint(); };
+    });
+    Array.prototype.forEach.call($('pmCam').children, function (b) {
+      b.onclick = function () {
+        PM.cam = b.getAttribute('data-v');
+        G.s.cam = PM.cam;
+        try { Scene.setCamScale(PM.cam === 'near' ? 1.14 : 1); } catch (e) {}
+        pmPaint();
+      };
+    });
     $('btnKit').onclick = function () { renderKit(); };
     $('btnSound').onclick = function () { toggleSound(); };
     $('btnMode').onclick = function () {
