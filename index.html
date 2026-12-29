@@ -1511,6 +1511,14 @@ window.Scene = (function () {
   var camScale = 1;
   function setCamScale(k) { camScale = (k > 0 ? k : 1); }
 
+  // how hard the opposition closes you down: a stronger team presses sooner and faster,
+  // a weaker one gives you time on the ball
+  var pressK = 1, pressDelay = 3.0;
+  function setPressure(k) {
+    pressK = clamp(k > 0 ? k : 1, 0.7, 1.35);
+    pressDelay = clamp(3.0 + (1 - pressK) * 3.2, 1.9, 4.4);
+  }
+
   /* ---------------- scenario ---------------- */
   function setScenario(sc) {
     if (sc && sc.colors && (S.homeColor !== sc.colors.mate || S.awayColor !== sc.colors.opp)) {
@@ -1786,7 +1794,7 @@ window.Scene = (function () {
     S.clock += dt;
     if (S.phase === 'draw' && S.sc && S.players && S.players.length && S.start) {
       S.pressT = (S.pressT || 0) + dt;
-      if (S.pressT > 3.0) {
+      if (S.pressT > pressDelay) {
         var pb = null, pbd = 1e9, pk;
         for (pk = 0; pk < S.players.length; pk++) {
           var cand = S.players[pk];
@@ -1795,8 +1803,8 @@ window.Scene = (function () {
           if (cd < pbd) { pbd = cd; pb = cand; }
         }
         if (pb) {
-          var ramp = 1 + Math.min(1.2, (S.pressT - 3.0) / 4);
-          var psp = W * 0.115 * ramp;
+          var ramp = 1 + Math.min(1.2, (S.pressT - pressDelay) / 4);
+          var psp = W * 0.115 * ramp * pressK;
           var pang = Math.atan2(S.start.y - pb.y, S.start.x - pb.x);
           pb.hx += Math.cos(pang) * psp * dt;
           pb.hy += Math.sin(pang) * psp * dt;
@@ -2008,6 +2016,7 @@ window.Scene = (function () {
   return {
     resize: resize,
     setCamScale: setCamScale,
+    setPressure: setPressure,
     start: function (sc, cb) { resize(); onOutcome = cb; setScenario(sc); },
     get cam() { return S.cam; },
     get ballStart() { return S.start; },
@@ -2427,6 +2436,10 @@ window.Scene = (function () {
   function startMatch() {
     try { Scene.setCamScale(G.s.cam === 'near' ? 1.14 : 1); } catch (e) {}
     var opp = oppTeam();
+    try {
+      var mt = myTeam();
+      Scene.setPressure(1 + ((opp.str - mt.str) / 55));
+    } catch (e) {}
     if (!opp) { endSeason(); return; }
     var me = myTeam();
     var scs = pickScenarios(G.s.pos, G.s.diff);
