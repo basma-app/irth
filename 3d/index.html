@@ -36,6 +36,25 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 #dots i{width:7px;height:7px;border-radius:50%;background:#2a3b4a;display:block}
 #dots i.g{background:#8df0b8}
 #dots i.m{background:#ff8d7a}
+
+#pre{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;
+  background:radial-gradient(120% 80% at 50% 0%,rgba(12,40,26,.86),rgba(4,10,8,.96));z-index:20}
+#pre.hide{display:none}
+.pcard{width:100%;max-width:330px;background:rgba(10,20,16,.82);border:1px solid #1e3a2b;border-radius:20px;
+  padding:20px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.ptitle{font-size:30px;font-weight:900;letter-spacing:-.5px;color:#eef4f8;display:flex;align-items:baseline;gap:8px}
+.ptitle span{font-size:13px;font-weight:900;color:#0a1a12;background:#8df0b8;border-radius:7px;padding:2px 7px;direction:ltr}
+.psub{font-size:11.5px;color:#8ba0b3;margin:6px 0 16px}
+.prow{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.plabel{font-size:11.5px;color:#8ba0b3;font-weight:800;min-width:44px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:inherit;font-size:11.5px;font-weight:800;color:#c7d6e2;background:rgba(255,255,255,.05);
+  border:1px solid #24394b;border-radius:10px;padding:7px 10px;direction:ltr}
+.chip.on{color:#0a1a12;background:#8df0b8;border-color:#8df0b8}
+#go{margin-top:14px;width:100%;font:inherit;font-size:15px;font-weight:900;color:#06231a;background:linear-gradient(180deg,#9df5c4,#5fd394);
+  border:0;border-radius:14px;padding:13px}
+#go:active{transform:translateY(1px)}
+.pfoot{margin-top:10px;text-align:center;font-size:10.5px;color:#6f8698}
 #fps{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;background:rgba(8,16,24,.72);
   border:1px solid #1e2b38;border-radius:12px;padding:6px 9px;font-size:11.5px;color:#8df0b8;font-weight:800}
 #joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:104px;height:104px;
@@ -49,6 +68,28 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="pre">
+  <div class="pcard">
+    <div class="ptitle">إرث<span>3D</span></div>
+    <div class="psub">الموسم الأول · مباراة ودية · ١٠ فرص</div>
+    <div class="prow"><span class="plabel">الخطة</span>
+      <span class="chips" id="fchips">
+        <button class="chip on" data-f="433">4-3-3</button>
+        <button class="chip" data-f="4231">4-2-3-1</button>
+        <button class="chip" data-f="442">4-4-2</button>
+      </span>
+    </div>
+    <div class="prow"><span class="plabel">الأسلوب</span>
+      <span class="chips" id="pchips">
+        <button class="chip" data-p="att">هجومي</button>
+        <button class="chip on" data-p="bal">متوازن</button>
+        <button class="chip" data-p="def">دفاعي</button>
+      </span>
+    </div>
+    <button id="go">ابدأ المباراة</button>
+    <div class="pfoot">اسحب من الكورة للتسديد</div>
+  </div>
+</div>
 <div class="hud">
   <div class="teams"><span class="t home">إرث</span><span id="score">0 - 0</span><span class="t away">الخصم</span></div>
   <div class="sub"><span id="min">1'</span><span class="dot">·</span><span id="chance">فرصة 1 من 10</span></div>
@@ -357,6 +398,12 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 
   /* ---------- camera + state ---------- */
   var player = { x: 0, z: -1, yaw: Math.PI, vx: 0, vz: 0 };
+  var FORMATION = {
+    '433':  [ {x:-4.2,z:-9.5},{x:1.6,z:-11.0},{x:5.4,z:-8.0},{x:-1.2,z:-15.5} ],
+    '4231': [ {x:-5.6,z:-8.2},{x:-1.4,z:-9.6},{x:2.6,z:-9.6},{x:0.4,z:-14.8} ],
+    '442':  [ {x:-5.0,z:-10.2},{x:-1.6,z:-10.2},{x:1.8,z:-10.2},{x:5.2,z:-10.2} ]
+  };
+  var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   var opps = [
     { x: -4.2, z: -9.5, yaw: Math.PI },
     { x: 1.6, z: -11.0, yaw: Math.PI },
@@ -767,6 +814,34 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   paintHud();
   window.__fps = function () { return fpsEl.textContent; };
   var demoMode = /[?&]demo/.test(location.search);
+  var preEl = document.getElementById('pre');
+  if (demoMode && preEl) preEl.classList.add('hide');
+  (function () {
+    if (!preEl) return;
+    M3.phase = 'pre';
+    var fsel = '433', psel = 'bal';
+    function pick(list, el) {
+      Array.prototype.forEach.call(el.querySelectorAll('.chip'), function (b) {
+        b.onclick = function () {
+          Array.prototype.forEach.call(el.querySelectorAll('.chip'), function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          if (el.id === 'fchips') { fsel = b.getAttribute('data-f'); applyFormation(); }
+          else psel = b.getAttribute('data-p');
+        };
+      });
+    }
+    function applyFormation() {
+      var f = FORMATION[fsel] || FORMATION['433'], i;
+      for (i = 0; i < opps.length && i < f.length; i++) { opps[i].x = f[i].x; opps[i].z = f[i].z + STYLE[psel] * 2.2; }
+    }
+    pick('f', document.getElementById('fchips'));
+    pick('p', document.getElementById('pchips'));
+    document.getElementById('go').onclick = function () {
+      preEl.classList.add('hide');
+      resetBall(); paintHud();
+    };
+    applyFormation();
+  })();
   if (demoMode) {
     setInterval(function () {
       if (M3.phase !== 'ready') return;
