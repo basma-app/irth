@@ -1536,6 +1536,9 @@ window.Scene = (function () {
     S.cam = { dx: cc.dx * W, dy: cc.dy * H, z: cc.z, r: cc.r };
     S.camBase = { dx: S.cam.dx, dy: S.cam.dy, z: S.cam.z };
     if (camScale !== 1) { S.cam.z *= camScale; S.camBase.z *= camScale; }
+    // a new chance opens on a tight shot that eases out, so the change of scene reads as a cut
+    S.cam.z = S.camBase.z * 1.17;
+    S.cutIn = 0.55;
     var b = toPx(sc.ball);
     S.start = { x: b.x, y: b.y };
     S.ballR = L.ballR * (sc.ballScale || 1);
@@ -1773,6 +1776,11 @@ window.Scene = (function () {
       S.start.x = clamp(S.start.x + S.joy.dx * sp * dt, W * 0.13, W * 0.87);
       S.start.y = clamp(S.start.y + S.joy.dy * sp * dt * (S.phase === 'loose' ? 0.72 : 0.42), H * 0.56, H * 0.90);
       if (S.hintT < 6) S.hintT = 6;
+    }
+    if (typeof S.cutIn === 'number' && S.cutIn > 0) {
+      S.cutIn = Math.max(0, S.cutIn - dt);
+    } else if (S.cam && S.camBase && !(S.phase === 'draw' || S.phase === 'loose')) {
+      S.cam.z = lerp(S.cam.z, S.camBase.z, Math.min(1, dt * 3.4));
     }
     S.hintT += dt;
     S.clock += dt;
@@ -2650,9 +2658,9 @@ window.Scene = (function () {
     if (isGoal) {
       flashScore();
       showGoalCard(M);
-      setTimeout(nextScenario, 1700);
+      setTimeout(nextScenario, 1900);
     } else {
-      setTimeout(nextScenario, 1000);
+      setTimeout(nextScenario, 1300);
     }
   }
 
