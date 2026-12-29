@@ -523,7 +523,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     draw(K.shorts, trs(px, hipY - 0.04, pz, yaw, 1, 1, 1));
     // torso, shoulders
     draw(K.torso, trs(px, hipY + 0.42, pz, yaw, 1, 1, 1));
-    draw(NUM[kit || 'home'], trs(px, hipY + 0.44, pz, yaw, 1, 1, 1), true);
+    draw(NUM[kit || 'home'], trs(px, hipY + 0.44, pz, yaw, -1, 1, 1), true);
     // arms
     var ax = Math.cos(yaw) * 0.24, az = -Math.sin(yaw) * 0.24;
     draw(K.sleeve, trs(px + ax, hipY + 0.52, pz + az, yaw, 1, 1, 1));
