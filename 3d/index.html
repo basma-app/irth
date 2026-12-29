@@ -10,6 +10,9 @@
 html,body{height:100%;background:#06100c;overflow:hidden;
   font-family:"Segoe UI","Noto Naskh Arabic",system-ui,-apple-system,sans-serif;color:#eef4f8;user-select:none}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ring{position:fixed;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2.5px solid rgba(141,240,184,.85);box-shadow:0 0 0 6px rgba(141,240,184,.16),0 0 18px rgba(141,240,184,.5);pointer-events:none;display:none;animation:ringpulse 1.35s ease-out infinite;z-index:6}
+@keyframes ringpulse{0%{transform:scale(.72);opacity:.95}70%{transform:scale(1.08);opacity:.35}100%{transform:scale(1.16);opacity:0}}
+#joy{touch-action:none}
 .hud{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:12px;background:rgba(8,16,24,.72);
   border:1px solid #1e2b38;border-radius:14px;padding:8px 12px;font-size:13px;font-weight:800;line-height:1.5}
 .hud small{display:block;font-size:10.5px;color:#8ba0b3;font-weight:600}
@@ -131,9 +134,10 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   </div>
 </div>
 <div id="fps">-- fps</div>
+<div id="ring"></div>
 <div id="joy"><i></i></div>
 <div id="res"></div>
-<div id="hint">اسحب من الكورة للتسديد</div>
+<div id="hint">اسحب من الكورة أو اضغط ناحية الجول</div>
 <script>
 /* إرث 3D — minimal WebGL renderer: pitch, perspective camera behind the player, one player + ball */
 (function () {
@@ -798,45 +802,66 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   }
 
   var shootEl = cv;
-  var aimId = null;
+  var aimId = null, downPt = null, aiming = false;
   function ptLocal(e) {
     var r = cv.getBoundingClientRect();
-    var t = e.changedTouches ? e.changedTouches[0] : e;
-    return { x: t.clientX - r.left, y: t.clientY - r.top };
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   function nearBall(p) {
     var sx = worldToScreen(M3.ball.x, M3.ball.y, M3.ball.z);
-    return sx && Math.hypot(sx.x - p.x, sx.y - p.y) < 70;
+    return sx && Math.hypot(sx.x - p.x, sx.y - p.y) < 95;
   }
-  function onShootDown(e) {
-    if (M3.phase !== 'ready') return;
+  function startAim(e) {
     var p = ptLocal(e);
-    if (!nearBall(p)) return;
+    aiming = true; aimId = (e.pointerId === undefined ? null : e.pointerId);
+    downPt = p;
     M3.phase = 'aim'; M3.path = [{ x: M3.ball.x, y: M3.ball.y, z: M3.ball.z }];
     M3.aim = aimFromScreen(p.x, p.y);
-    e.preventDefault();
+    if (e.preventDefault) e.preventDefault();
+    try { if (cv.setPointerCapture && aimId !== null) cv.setPointerCapture(aimId); } catch (err) {}
+  }
+  function onShootDown(e) {
+    if (e.button !== undefined && e.button > 0) return;
+    if (M3.phase === 'aim') { aiming = false; M3.phase = 'ready'; }   // recover a stuck aim
+    if (M3.phase !== 'ready') return;
+    startAim(e);
   }
   function onShootMove(e) {
-    if (M3.phase !== 'aim') return;
-    var p = ptLocal(e);
-    M3.aim = aimFromScreen(p.x, p.y);
-    e.preventDefault();
-  }
-  function onShootUp(e) {
-    if (M3.phase !== 'aim') return;
+    if (!aiming) return;
     var p = ptLocal(e);
     var a = aimFromScreen(p.x, p.y);
     if (a) M3.aim = a;
-    e.preventDefault();
+    if (e.preventDefault) e.preventDefault();
+  }
+  function onShootUp(e) {
+    if (!aiming) return;
+    var p = ptLocal(e);
+    var a = aimFromScreen(p.x, p.y);
+    if (a) M3.aim = a;                 // tap: shoot at the release point; drag: same, with the last aim
+    aiming = false;
+    if (e && e.preventDefault) e.preventDefault();
     if (!M3.aim) { M3.phase = 'ready'; return; }
     resolveShot();
   }
-  cv.addEventListener('touchstart', onShootDown, { passive: false });
-  cv.addEventListener('touchmove', onShootMove, { passive: false });
-  cv.addEventListener('touchend', onShootUp, { passive: false });
-  cv.addEventListener('mousedown', onShootDown);
-  window.addEventListener('mousemove', onShootMove);
-  window.addEventListener('mouseup', onShootUp);
+  function onShootCancel() {
+    if (!aiming) return;
+    aiming = false; M3.phase = 'ready'; M3.aim = null;
+  }
+  if (window.PointerEvent) {
+    cv.addEventListener('pointerdown', onShootDown);
+    cv.addEventListener('pointermove', onShootMove);
+    cv.addEventListener('pointerup', onShootUp);
+    cv.addEventListener('pointercancel', onShootCancel);
+  } else {
+    cv.addEventListener('touchstart', onShootDown, { passive: false });
+    cv.addEventListener('touchmove', onShootMove, { passive: false });
+    cv.addEventListener('touchend', onShootUp, { passive: false });
+    cv.addEventListener('touchcancel', onShootCancel, { passive: false });
+    cv.addEventListener('mousedown', onShootDown);
+    window.addEventListener('mousemove', onShootMove);
+    window.addEventListener('mouseup', onShootUp);
+  }
+  window.addEventListener('touchcancel', onShootCancel, { passive: false });
 
   // project a world point to screen (for the ball hit test and the aim tag)
   function worldToScreen(x, y, z) {
@@ -962,6 +987,18 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       kRoll = M3.keeper.rRoll; kLift = M3.keeper.rLift; kx = M3.keeper.rx;
     }
     drawPlayer(kx, keeper.z, keeper.yaw, now / 600, true, 'keep', kRoll, kLift);
+    var ringEl = document.getElementById('ring');
+    if (ringEl) {
+      var showRing = (M3.phase === 'ready' || M3.phase === 'aim') && M3.marks.length === 0;
+      if (showRing) {
+        var bsc = worldToScreen(M3.ball.x, M3.ball.y, M3.ball.z);
+        if (bsc) {
+          ringEl.style.left = bsc.x + 'px';
+          ringEl.style.top = bsc.y + 'px';
+          ringEl.style.display = 'block';
+        } else { ringEl.style.display = 'none'; }
+      } else { ringEl.style.display = 'none'; }
+    }
     drawPlayer(player.x, player.z, player.yaw, phase, moving);
     gl.disable(gl.BLEND);
     if (M3.phase === 'ready' || M3.phase === 'aim') {
