@@ -890,6 +890,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   paintHud();
   window.__fps = function () { return fpsEl.textContent; };
   paintSeason();
+  if (SEASON.rtN) M3.rating = Math.max(5.2, Math.min(8.2, SEASON.rtSum / SEASON.rtN));
   var demoMode = /[?&]demo/.test(location.search);
   var preEl = document.getElementById('pre');
   if (demoMode && preEl) preEl.classList.add('hide');
