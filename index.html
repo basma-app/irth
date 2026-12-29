@@ -1764,6 +1764,10 @@ window.Scene = (function () {
       }
     } else if (S.phase === 'settle') {
       S.settleT += dt;
+      if (S.cam && S.outcome && S.outcome.event === 'goal') {
+        S.cam.z = lerp(S.cam.z, 1.22, Math.min(1, dt * 2.4));
+        S.cam.dy = lerp(S.cam.dy, H * 0.05, Math.min(1, dt * 2.4));
+      }
       if (S.settleT > 1.2 && onOutcome) {
         var cb = onOutcome; onOutcome = null;
         S.phase = 'done';
@@ -1899,6 +1903,11 @@ window.Scene = (function () {
     get joy() { return S.joy; },
     get outcome() { return S.outcome; },
     get looseBall() { return S.looseBall; },
+    debugCelebrate: function () {
+      S.outcome = { event: 'goal', x: L.cx, y: L.goalBottom - L.goalH * 0.3, s: 0 };
+      S.phase = 'settle'; S.settleT = 0;
+      return true;
+    },
     debugGrab: function () {
       if (S.phase === 'loose' && S.looseBall) {
         S.start = { x: S.looseBall.x, y: S.looseBall.y };
