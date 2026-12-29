@@ -724,6 +724,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   }
   requestAnimationFrame(function (t) { last = t; requestAnimationFrame(frame); });
   window.__fps = function () { return fpsEl.textContent; };
+  var demoMode = /[?&]demo/.test(location.search);
+  if (demoMode) {
+    setInterval(function () {
+      if (M3.phase !== 'ready') return;
+      window.__aim3(rndN(-2.4, 2.4), rndN(0.5, 2.0));
+    }, 2600);
+  }
   window.__m3 = M3;
   window.__aim3 = function (x, h) { M3.phase = 'aim'; M3.aim = { x: x, y: h, z: goalZ }; resolveShot(); };
   window.__aimScreen = function (sx, sy) { var a = aimFromScreen(sx, sy); return a ? JSON.stringify(a) : 'null'; };
