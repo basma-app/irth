@@ -1666,12 +1666,22 @@ window.Scene = (function () {
   function update(dt, now) {
     if (S.cam && S.camBase && (S.phase === 'draw' || S.phase === 'loose') && S.sc) {
       var offX = clamp((S.start.x - W * 0.5) / (W * 0.5), -1, 1);
-      var wantX = S.camBase.dx + clamp(-(S.start.x - W * 0.5) * 0.40, -W * 0.115, W * 0.115);
+      // a decisive carry to one side cuts the camera to a wider, harder-panned shot
+      // instead of drifting there, which is what makes a long run read as a camera cut
+      var side = offX > 0.30 ? 1 : (offX < -0.30 ? -1 : 0);
+      if (typeof S.cutT !== 'number') { S.cutT = 0; S.cutSide = 0; }
+      if (side !== 0 && side !== S.cutSide && S.cutT <= 0) { S.cutSide = side; S.cutT = 1.35; }
+      if (side === 0 && S.cutT <= 0) S.cutSide = 0;
+      var cutting = S.cutT > 0;
+      if (cutting) S.cutT = Math.max(0, S.cutT - dt);
+      var panK = cutting ? 0.52 : 0.40;
+      var wantX = S.camBase.dx + clamp(-(S.start.x - W * 0.5) * panK, -W * 0.145, W * 0.145);
       var wantY = S.camBase.dy + clamp(-(S.start.y - H * 0.74) * 0.10, -H * 0.02, H * 0.02);
-      var wantZ = S.camBase.z + Math.min(0.10, Math.abs(offX) * 0.11);
-      S.cam.dx = lerp(S.cam.dx, wantX, Math.min(1, dt * 4.5));
+      var wantZ = S.camBase.z + Math.min(0.10, Math.abs(offX) * 0.11) + (cutting ? 0.13 : 0);
+      var kx = cutting ? 10.5 : 4.5;
+      S.cam.dx = lerp(S.cam.dx, wantX, Math.min(1, dt * kx));
       S.cam.dy = lerp(S.cam.dy, wantY, Math.min(1, dt * 4.5));
-      S.cam.z = lerp(S.cam.z, wantZ, Math.min(1, dt * 3.2));
+      S.cam.z = lerp(S.cam.z, wantZ, Math.min(1, dt * (cutting ? 7.5 : 3.2)));
     }
     if (S.joy && S.joy.active && (S.phase === 'draw' || S.phase === 'loose') && S.sc) {
       var sp = W * 0.55;
