@@ -82,6 +82,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     <div class="ptitle">إرث<span>3D</span></div>
     <div class="psub" id="pmatch">الموسم الأول · المباراة 1 · ١٠ فرص</div>
     <div class="psub" id="pseason"></div>
+    <div class="psub" id="pattrs"></div>
     <div class="prow"><span class="plabel">الخطة</span>
       <span class="chips" id="fchips">
         <button class="chip on" data-f="433">4-3-3</button>
@@ -125,6 +126,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     <div class="frow"><span>أهدافك</span><b id="ftgoals">0</b></div>
     <div class="frow"><span>تقييمك</span><b id="ftrating">6.0</b></div>
     <div class="frow"><span>سجلك</span><b id="ftrec">0 / 0 / 0</b></div>
+    <div class="frow"><span>تطوّرك</span><b id="ftgrow">—</b></div>
     <button id="nextm">المباراة الجاية</button>
   </div>
 </div>
@@ -450,6 +452,20 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
+  var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
+  function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
+  function growAttrs(attrs, goals, rating) {
+    var gain = { sho: 0, vis: 0, fit: 0 };
+    gain.sho = Math.round((goals * 0.22 + Math.max(0, rating - 6) * 0.10) * 10) / 10;
+    gain.vis = Math.round((goals * 0.08 + Math.max(0, rating - 6.2) * 0.12) * 10) / 10;
+    gain.fit = Math.round((0.05 + Math.max(0, rating - 6) * 0.06) * 10) / 10;
+    var out = { sho: attrs.sho, vis: attrs.vis, fit: attrs.fit };
+    ATTR_KEYS.forEach(function (k) { out[k[0]] = Math.min(10, Math.round((out[k[0]] + gain[k[0]]) * 10) / 10); });
+    return { attrs: out, gain: gain };
+  }
+  function attrsLine(attrs) {
+    return ATTR_KEYS.map(function (k) { return k[1] + ' ' + attrs[k[0]].toFixed(1); }).join(' · ');
+  }
   function oppFor(matchNo) {
     var i = Math.max(0, (matchNo - 1)) % OPP.length;
     var strength = i / (OPP.length - 1);              // 0 .. 1
@@ -668,14 +684,17 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     el.style.opacity = '1';
     paintHud();
   }
-  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0, rtSum: 0, rtN: 0 };
+  var SEASON = { match: 1, w: 0, d: 0, l: 0, goals: 0, rtSum: 0, rtN: 0, attrs: baseAttrs() };
   try { var sv = localStorage.getItem('irth3d.season'); if (sv) SEASON = JSON.parse(sv); } catch (e) {}
+  if (!SEASON.attrs) SEASON.attrs = baseAttrs();
   function saveSeason() { try { localStorage.setItem('irth3d.season', JSON.stringify(SEASON)); } catch (e) {} }
 
   function fullTime() {
     var won = M3.score > M3.conceded, drew = M3.score === M3.conceded;
     SEASON.match++; SEASON.goals += M3.score;
     SEASON.rtSum = (SEASON.rtSum || 0) + M3.rating; SEASON.rtN = (SEASON.rtN || 0) + 1;
+    var grew = growAttrs(SEASON.attrs, M3.score, M3.rating);
+    SEASON.attrs = grew.attrs;
     if (won) SEASON.w++; else if (drew) SEASON.d++; else SEASON.l++;
     saveSeason();
     document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1) +
@@ -684,6 +703,10 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     document.getElementById('ftgoals').textContent = M3.score;
     document.getElementById('ftrating').textContent = M3.rating.toFixed(1);
     document.getElementById('ftrec').textContent = SEASON.w + ' فوز · ' + SEASON.d + ' تعادل · ' + SEASON.l + ' خسارة';
+    document.getElementById('ftgrow').textContent = ATTR_KEYS.map(function (k) {
+      var g = grew.gain[k[0]];
+      return k[1] + ' ' + (g > 0 ? '+' + g.toFixed(1) : '—');
+    }).join(' · ');
     document.getElementById('ft').classList.remove('hide');
     M3.phase = 'fulltime';
   }
@@ -712,6 +735,8 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   function paintCareer() {
     var opp = oppFor(SEASON.match), el = document.getElementById('pmatch');
     if (el) el.textContent = 'الموسم الأول · المباراة ' + SEASON.match + ' · ضد ' + opp.name + ' · ١٠ فرص';
+    var ae = document.getElementById('pattrs');
+    if (ae) ae.textContent = attrsLine(SEASON.attrs);
     var oe = document.getElementById('oppname');
     if (oe) oe.textContent = opp.name;
   }
