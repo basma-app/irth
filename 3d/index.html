@@ -19,6 +19,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   border-radius:50%;border:2px solid rgba(141,240,184,.35);background:rgba(10,26,20,.45)}
 #joy i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
   background:radial-gradient(circle at 35% 30%,#9ff0c0,#2fbf71);opacity:.9}
+#res{position:fixed;top:38%;right:0;left:0;text-align:center;font-size:26px;font-weight:900;color:#8df0b8;text-shadow:0 2px 12px rgba(0,0,0,.6);opacity:0;transition:opacity .25s;pointer-events:none}
 #hint{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 8px);right:0;left:0;text-align:center;
   font-size:11.5px;color:#7f97ab}
 </style>
@@ -28,7 +29,8 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 <div class="hud"><span id="score">0 - 0</span><small id="min">1' · فرصة 1 من 10</small></div>
 <div id="fps">-- fps</div>
 <div id="joy"><i></i></div>
-<div id="hint">حرّك اللاعب بالعصا</div>
+<div id="res"></div>
+<div id="hint">اسحب من الكورة للتسديد</div>
 <script>
 /* إرث 3D — minimal WebGL renderer: pitch, perspective camera behind the player, one player + ball */
 (function () {
@@ -414,10 +416,210 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     draw(K.hair, trs(px, hipY + 0.915, pz, yaw, 1, 0.82, 1));
   }
 
+
+  /* ================= match: aim, shot, keeper, outcome =================
+     Maths ported from /workspace/football/scene.js computeOutcome()/keeperAt()
+     with the same constants; only the coordinate space is 3D world metres.
+     Keeper block is FROZEN: skill, guess, err, reaction, maxSpeed unchanged. */
+  var M3 = {
+    chance: 1, chances: 10, score: 0, conceded: 0, minute: 1,
+    phase: 'ready',            // ready | aim | shot | result
+    aim: null,                 // world point the player is aiming at
+    path: [],                  // aim path (start = ball, end = aim)
+    shotT: 0, shotDur: 0, res: null, resT: 0,
+    keeper: { x0: 0, x: 0, targetX: 0, targetH: 1.0, skill: 0.5, reaction: 0.17, maxSpeed: 5.4, prog: 0 },
+    ball: { x: 0, y: 0.22, z: -1.55, vx: 0, vy: 0, vz: 0 }
+  };
+  var GOALW = goalW, GOALH = goalH, halfGW = goalW / 2;
+
+  function clampN(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rndN(a, b) { return a + Math.random() * (b - a); }
+
+  function resetBall() {
+    M3.ball.x = player.x + 0.35; M3.ball.y = 0.22; M3.ball.z = player.z - 0.55;
+    M3.phase = 'ready'; M3.path = []; M3.aim = null; M3.res = null;
+    M3.keeper.x0 = keeper.x; M3.keeper.x = keeper.x; M3.keeper.prog = 0;
+  }
+  function ballSpeed(total) { return total / (0.36 + total / 2500); }  // same as 2D
+
+  // keeper position t seconds after the shot (2D keeperAt, same constants)
+  function keeperAt3(t) {
+    var k = M3.keeper;
+    var move = Math.max(0, t - k.reaction);
+    var cap = GOALW * 0.52;
+    var dx = clampN(clampN(k.targetX - k.x0, -cap, cap), -k.maxSpeed * move, k.maxSpeed * move);
+    var prog = Math.abs(dx) / Math.max(0.001, Math.abs(k.targetX - k.x0));
+    var kh = 1.0 + (k.targetH - 1.0) * 0.55 * prog;   // 2D: goalBottom-goalH*0.42 == 1.0m here
+    return { x: k.x0 + dx, h: kh, prog: prog };
+  }
+
+  function resolveShot() {
+    var aim = M3.aim || { x: 0, y: 1.0, z: goalZ };
+    var bx = M3.ball.x, by = M3.ball.y, bz = M3.ball.z;
+    var total = Math.hypot(aim.x - bx, aim.y - by, aim.z - bz);
+    var speed = ballSpeed(total);
+    var first = null, i;
+
+    // defenders in the way? sample the path (2D: 15*s radius, h < 60*s)
+    for (i = 1; i <= 40; i++) {
+      var f = i / 40, px = bx + (aim.x - bx) * f, pz = bz + (aim.z - bz) * f, py = by + (aim.y - by) * f;
+      if (pz < goalZ + 0.3) break;
+      for (var j = 0; j < opps.length; j++) {
+        var o = opps[j];
+        if (Math.hypot(px - o.x, pz - o.z) < 0.75 && py < 1.7) { first = { event: 'block', s: f * total }; break; }
+      }
+      if (first) break;
+    }
+    if (!first) {
+      var tolX = GOALW * 0.035, tolY = GOALH * 0.055;
+      if (aim.x < -halfGW - tolX || aim.x > halfGW + tolX) first = { event: 'wide' };
+      else if (aim.y > GOALH + tolY) first = { event: 'over' };
+      else if (aim.y < 0) first = { event: 'wide' };
+      else first = { event: 'goal', x: aim.x, y: aim.y, s: total };
+    }
+
+    // keeper: reads late, guesses a side, only roughly (FROZEN)
+    var skill = M3.keeper.skill;
+    var side = (first.x >= 0) ? 1 : -1;
+    var guessRight = Math.random() < (0.40 + 0.42 * skill);
+    var guessSide = guessRight ? side : -side;
+    var err = GOALW * (0.05 + 0.18 * (1 - skill));
+    M3.keeper.targetX = clampN(guessSide * halfGW * (0.45 + 0.40 * Math.random()) + rndN(-err, err),
+      -halfGW * 0.66, halfGW * 0.66);
+    M3.keeper.targetH = guessRight ? clampN((first.y || 1.0) + rndN(-1, 1) * GOALH * 0.22, 0.4, GOALH)
+                                   : GOALH * 0.55;
+    M3.keeper.reaction = 0.17 + (1 - skill) * 0.10;
+    M3.keeper.maxSpeed = GOALW * (0.75 + 0.65 * skill);
+    M3.keeper.x0 = M3.keeper.x;
+    M3.shotDur = 0.36 + total / 2500;
+
+    if (first.event === 'goal') {
+      var t = (first.s / total) * M3.shotDur;
+      var kp = keeperAt3(t);
+      var ex = ((first.x || 0) - kp.x) / (GOALW * (0.125 + 0.02 * (1 - skill)));
+      var ey = ((first.y || 0) - kp.h) / (GOALH * 0.385);
+      if (ex * ex + ey * ey < 1) first.event = 'save';
+    }
+    M3.res = first;
+    M3.ballStart = { x: M3.ball.x, y: M3.ball.y, z: M3.ball.z };
+    M3.shotT = 0;
+    M3.phase = 'shot';
+  }
+
+  function applyResult() {
+    var e = M3.res.event;
+    if (e === 'goal') { M3.score++; }
+    M3.phase = 'result'; M3.resT = 0;
+    var el = document.getElementById('res');
+    el.textContent = e === 'goal' ? 'هدف!' : e === 'save' ? 'تصدّى لها الحارس' :
+                     e === 'block' ? 'صدّها الدفاع' : e === 'over' ? 'فوق العارضة' : 'خارج';
+    el.style.opacity = '1';
+    paintHud();
+  }
+  function nextChance() {
+    document.getElementById('res').style.opacity = '0';
+    M3.chance = M3.chance >= M3.chances ? 1 : M3.chance + 1;
+    M3.minute = Math.min(90, M3.minute + 9);
+    resetBall(); paintHud();
+  }
+  function paintHud() {
+    document.getElementById('score').textContent = M3.score + ' - ' + M3.conceded;
+    document.getElementById('min').textContent = M3.minute + "' · فرصة " + M3.chance + ' من ' + M3.chances;
+  }
+
+  // ---- aim gesture: drag from the ball, line follows, release to shoot ----
+  function screenRay(cx, cy) {
+    var ndcx = (cx / cv.clientWidth) * 2 - 1, ndcy = 1 - (cy / cv.clientHeight) * 2;
+    var fx = camAt[0] - camPos[0], fy = camAt[1] - camPos[1], fz = camAt[2] - camPos[2];
+    var fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+    var rx = fy * 0 - fz * 1, ry = fz * 0 - fx * 0, rz = fx * 1 - fy * 0;   // cross(f, up=(0,1,0))
+    var rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+    var ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    var tv = Math.tan(44 * Math.PI / 360), asp = cv.clientWidth / cv.clientHeight;
+    var dx = fx + rx * ndcx * tv * asp + ux * ndcy * tv;
+    var dy = fy + ry * ndcx * tv * asp + uy * ndcy * tv;
+    var dz = fz + rz * ndcx * tv * asp + uz * ndcy * tv;
+    var dl = Math.hypot(dx, dy, dz); return { x: dx / dl, y: dy / dl, z: dz / dl };
+  }
+  // intersect the ray with the goal plane z = goalZ
+  function aimFromScreen(cx, cy) {
+    var d = screenRay(cx, cy);
+    var t = (goalZ - camPos[2]) / d.z;
+    if (t <= 0 || t > 200) return null;
+    return { x: camPos[0] + d.x * t, y: camPos[1] + d.y * t, z: goalZ };
+  }
+
+  var shootEl = cv;
+  var aimId = null;
+  function ptLocal(e) {
+    var r = cv.getBoundingClientRect();
+    var t = e.changedTouches ? e.changedTouches[0] : e;
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  }
+  function nearBall(p) {
+    var sx = worldToScreen(M3.ball.x, M3.ball.y, M3.ball.z);
+    return sx && Math.hypot(sx.x - p.x, sx.y - p.y) < 70;
+  }
+  function onShootDown(e) {
+    if (M3.phase !== 'ready') return;
+    var p = ptLocal(e);
+    if (!nearBall(p)) return;
+    M3.phase = 'aim'; M3.path = [{ x: M3.ball.x, y: M3.ball.y, z: M3.ball.z }];
+    M3.aim = aimFromScreen(p.x, p.y);
+    e.preventDefault();
+  }
+  function onShootMove(e) {
+    if (M3.phase !== 'aim') return;
+    var p = ptLocal(e);
+    M3.aim = aimFromScreen(p.x, p.y);
+    e.preventDefault();
+  }
+  function onShootUp(e) {
+    if (M3.phase !== 'aim') return;
+    var p = ptLocal(e);
+    var a = aimFromScreen(p.x, p.y);
+    if (a) M3.aim = a;
+    e.preventDefault();
+    if (!M3.aim) { M3.phase = 'ready'; return; }
+    resolveShot();
+  }
+  cv.addEventListener('touchstart', onShootDown, { passive: false });
+  cv.addEventListener('touchmove', onShootMove, { passive: false });
+  cv.addEventListener('touchend', onShootUp, { passive: false });
+  cv.addEventListener('mousedown', onShootDown);
+  window.addEventListener('mousemove', onShootMove);
+  window.addEventListener('mouseup', onShootUp);
+
+  // project a world point to screen (for the ball hit test and the aim tag)
+  function worldToScreen(x, y, z) {
+    var m = mul(proj, mul(view, ident(mat4())));
+    var cx = m[0]*x + m[4]*y + m[8]*z + m[12];
+    var cy = m[1]*x + m[5]*y + m[9]*z + m[13];
+    var cw2 = m[3]*x + m[7]*y + m[11]*z + m[15];
+    if (cw2 <= 0) return null;
+    return { x: (cx / cw2 * 0.5 + 0.5) * cv.clientWidth, y: (0.5 - cy / cw2 * 0.5) * cv.clientHeight };
+  }
+
+  // dotted aim line, rebuilt each frame while aiming
+  var aimDots = [];
+  function buildAimDots() {
+    var o = [], n = 26, i;
+    if (!M3.aim) { aimDots = []; return; }
+    for (i = 1; i <= n; i++) {
+      var f = i / n, px = M3.ball.x + (M3.aim.x - M3.ball.x) * f,
+          py = M3.ball.y + (M3.aim.y - M3.ball.y) * f, pz = M3.ball.z + (M3.aim.z - M3.ball.z) * f;
+      var r = 0.09 * (1 - 0.4 * f), col = [0.62, 0.95, 0.76];
+      pushTri(o, [px - r, py, pz], [px + r, py, pz], [px + r, py, pz - r], col, [0,1,0]);
+      pushTri(o, [px - r, py, pz], [px + r, py, pz - r], [px - r, py, pz - r], col, [0,1,0]);
+    }
+    aimDots = mesh(o);
+  }
+
   /* ---------- loop ---------- */
   var last = 0, phase = 0, fpsAcc = 0, fpsN = 0, fpsT = 0;
   var fpsEl = document.getElementById('fps');
   function frame(now) {
+    window.__frames = (window.__frames || 0) + 1;
     var dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     resize();
@@ -485,12 +687,33 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       draw(shadowMesh, trs(ox, 0.02, oz, 0, 1.0, 1, 1.3), true, 0.30);
       drawPlayer(ox, oz, oyaw, now / 520 + oi, true, 'away');
     }
-    var kx = keeper.x + Math.sin(now / 700) * 0.55;
-    draw(shadowMesh, trs(kx, 0.02, keeper.z, 0, 1.0, 1, 1.3), true, 0.30);
-    drawPlayer(kx, keeper.z, keeper.yaw, now / 600, true, 'keep');
+    var kpos = (M3.phase === 'shot' || M3.phase === 'result')
+      ? keeperAt3(M3.phase === 'shot' ? M3.shotT : M3.shotDur)
+      : { x: keeper.x + Math.sin(now / 700) * 0.35, h: 1.0, prog: 0 };
+    draw(shadowMesh, trs(kpos.x, 0.02, keeper.z, 0, 1.0, 1, 1.3), true, 0.30);
+    var kLean = (M3.phase === 'shot' || M3.phase === 'result') ? clampN((kpos.h - 1.0) * -0.9, -1.1, 1.1) : 0;
+    drawPlayer(kpos.x, keeper.z + Math.abs(kLean) * 0.35, keeper.yaw, now / 600, true, 'keep');
     drawPlayer(player.x, player.z, player.yaw, phase, moving);
     gl.disable(gl.BLEND);
-    draw(ballMesh, trs(player.x + 0.42, 0.22, player.z + 0.55, 0, 1, 1, 1));
+    if (M3.phase === 'ready' || M3.phase === 'aim') {
+      if (M3.phase === 'ready') { M3.ball.x = player.x + 0.35; M3.ball.z = player.z - 0.55; }
+    } else if (M3.phase === 'shot') {
+      M3.shotT += dt;
+      var f2 = Math.min(1, M3.shotT / Math.max(0.08, M3.shotDur));
+      var b0 = M3.ballStart || (M3.ballStart = { x: M3.ball.x, y: M3.ball.y, z: M3.ball.z });
+      M3.ball.x = b0.x + (M3.aim.x - b0.x) * f2;
+      M3.ball.y = b0.y + (M3.aim.y - b0.y) * f2 + Math.sin(f2 * Math.PI) * 0.25;
+      M3.ball.z = b0.z + (M3.aim.z - b0.z) * f2;
+      if (f2 >= 1) { M3.ballStart = null; applyResult(); }
+    } else if (M3.phase === 'result') {
+      M3.resT += dt;
+      if (M3.resT > 1.9) nextChance();
+    }
+    draw(ballMesh, trs(M3.ball.x, M3.ball.y, M3.ball.z, 0, 1, 1, 1));
+    if (M3.phase === 'aim') {
+      if (!M3.aimDirty) { buildAimDots(); M3.aimDirty = true; }
+      if (aimDots) { gl.enable(gl.BLEND); gl.depthMask(false); draw(aimDots, ident(mat4()), true, 0.85); gl.depthMask(true); gl.disable(gl.BLEND); }
+    } else M3.aimDirty = false;
 
     // fps
     fpsAcc += dt; fpsN++; fpsT += dt;
@@ -500,6 +723,10 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   }
   requestAnimationFrame(function (t) { last = t; requestAnimationFrame(frame); });
   window.__fps = function () { return fpsEl.textContent; };
+  window.__m3 = M3;
+  window.__aim3 = function (x, h) { M3.phase = 'aim'; M3.aim = { x: x, y: h, z: goalZ }; resolveShot(); };
+  window.__aimScreen = function (sx, sy) { var a = aimFromScreen(sx, sy); return a ? JSON.stringify(a) : 'null'; };
+  window.__state3 = function () { return JSON.stringify({ phase: M3.phase, res: M3.res && M3.res.event, score: M3.score, chance: M3.chance, ball: M3.ball, kx: M3.keeper.x, hud: document.getElementById('min').textContent }); };
   window.__player = player;
 })();
 
