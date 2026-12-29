@@ -1537,8 +1537,8 @@ window.Scene = (function () {
     S.camBase = { dx: S.cam.dx, dy: S.cam.dy, z: S.cam.z };
     if (camScale !== 1) { S.cam.z *= camScale; S.camBase.z *= camScale; }
     // a new chance opens on a tight shot that eases out, so the change of scene reads as a cut
-    S.cam.z = S.camBase.z * 1.24;
-    S.cutIn = 0.75;
+    S.cam.z = S.camBase.z * 1.17;
+    S.cutIn = 0.55;
     var b = toPx(sc.ball);
     S.start = { x: b.x, y: b.y };
     S.ballR = L.ballR * (sc.ballScale || 1);
@@ -2440,14 +2440,28 @@ window.Scene = (function () {
         if (finish.length) seq.push(finish.shift());
         if (build.length && seq.length < 9) seq.push(build.shift());
       }
-      scs = seq.slice(0, 10);
-      var mins = [3, 11, 18, 26, 33, 41, 49, 57, 66, 76];
-      scs.forEach(function (c, i) { c.minute = mins[i] || 76; });
+      // the match plan and formation chosen before kickoff actually change the shape of the match:
+      // attacking adds a chance and costs you a goal, defensive trades a chance for a tighter back line,
+      // and the formation tilts the build-up between crosses and passes
+      var plan = G.s.plan || 'bal', form = G.s.formation || '4-3-3';
+      var want = plan === 'att' ? 11 : (plan === 'def' ? 9 : 10);
+      var tilt = build.filter(function (c) { return form === '4-3-3' ? c.kind === 'cross' : c.kind === 'pass'; });
+      if (tilt.length) seq.splice(3, 0, tilt[0]);
+      var guard = 0;
+      while (seq.length < want && guard++ < 12) {
+        var src = seq[Math.max(0, seq.length - 2)];
+        seq.push(src ? Object.assign({}, src) : seq[0]);
+      }
+      scs = seq.slice(0, want);
+      var mins = [3, 11, 18, 26, 33, 41, 49, 57, 66, 76, 84];
+      scs.forEach(function (c, i) { c.minute = mins[i] || 84; });
     }
     // an unhappy coach picks you less: one fewer moment in the match
     if (G.s.rel.coach < 35 && scs.length > 3) scs = scs.slice(0, scs.length - 1);
     var mateGoals = pois(clamp(1.15 + (me.str - opp.str) / 45, 0.25, 2.6));
     var oppGoals = pois(clamp(1.15 - (me.str - opp.str) / 45, 0.25, 2.6));
+    if (G.s.plan === 'def') oppGoals = Math.max(0, oppGoals - 1);
+    if (G.s.plan === 'att') oppGoals = oppGoals + 1;
     var events = [], i;
     for (i = 0; i < mateGoals; i++) events.push({ min: Math.round(rnd(5, 88)), side: 'mate' });
     for (i = 0; i < oppGoals; i++) events.push({ min: Math.round(rnd(5, 88)), side: 'opp' });
