@@ -13,6 +13,7 @@
 html,body{height:100%;background:#06100c;overflow:hidden;
   font-family:"Segoe UI","Noto Naskh Arabic",system-ui,-apple-system,sans-serif;color:#eef4f8;user-select:none}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#line{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #ring{position:fixed;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2.5px solid rgba(141,240,184,.85);box-shadow:0 0 0 6px rgba(141,240,184,.16),0 0 18px rgba(141,240,184,.5);pointer-events:none;display:none;animation:ringpulse 1.35s ease-out infinite;z-index:6}
 @keyframes ringpulse{0%{transform:scale(.72);opacity:.95}70%{transform:scale(1.08);opacity:.35}100%{transform:scale(1.16);opacity:0}}
 #joy{touch-action:none}
@@ -138,6 +139,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   </div>
 </div>
 <div id="fps">-- fps</div>
+<canvas id="line"></canvas>
 <div id="ring"></div>
 <div id="joy"><i></i></div>
 <div id="res"></div>
@@ -459,7 +461,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-08';
+  var BUILD = '2026-12-29-09';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -636,7 +638,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   function resetBall() {
     if (M3.phase !== 'shot') varyChance();
     M3.ball.x = player.x + 0.35; M3.ball.y = 0.22; M3.ball.z = player.z - 0.55;
-    M3.phase = 'ready'; M3.path = []; M3.aim = null; M3.res = null;
+    M3.phase = 'ready'; M3.path = []; M3.aim = null; M3.res = null; M3.draw = []; M3.flight = null;
     M3.keeper.x0 = keeper.x; M3.keeper.x = keeper.x; M3.keeper.prog = 0;
     M3.keeper.rRoll = 0; M3.keeper.rLift = 0; M3.keeper.rx = keeper.x;
   }
@@ -653,6 +655,51 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     return { x: k.x0 + dx, h: kh, prog: prog };
   }
 
+  // turn the finger path into a world-space curve: start at the ball, end where he let go,
+  // bend from the lateral shape of the line, height from its arc (Score Hero style)
+  function buildFlight() {
+    var b = { x: M3.ball.x, y: M3.ball.y, z: M3.ball.z };
+    var end = M3.aim || { x: 0, y: 1, z: goalZ };
+    var pts = M3.draw || [];
+    if (pts.length < 3) { M3.flight = null; return; }
+    var a = pts[0], z2 = pts[pts.length - 1];
+    var dx = z2.x - a.x, dy = z2.y - a.y;
+    var len = Math.hypot(dx, dy) || 1;
+    var nx = -dy / len, ny = dx / len;            // normal to the drawn chord, screen space
+    var bend = 0, arc = 0, i;
+    for (i = 1; i < pts.length - 1; i++) {
+      var t = ((pts[i].x - a.x) * dx + (pts[i].y - a.y) * dy) / (len * len);
+      var off = (pts[i].x - a.x) * nx + (pts[i].y - a.y) * ny;
+      bend = Math.max(bend, Math.abs(off) * Math.sign(off) * (t > 0 && t < 1 ? 1 : 0));
+      arc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    }
+    var maxOff = 0;
+    for (i = 1; i < pts.length - 1; i++) {
+      var t2 = ((pts[i].x - a.x) * dx + (pts[i].y - a.y) * dy) / (len * len);
+      if (t2 <= 0 || t2 >= 1) continue;
+      var o2 = (pts[i].x - a.x) * nx + (pts[i].y - a.y) * ny;
+      if (Math.abs(o2) > Math.abs(maxOff)) maxOff = o2;
+    }
+    var curveAmt = clampN(maxOff / 140, -1.4, 1.4);       // how far he bent the line
+    var heightAmt = clampN((arc / len - 1) * 1.1, 0, 1.2); // a longer path than the chord = a lifted shot
+    var side = (end.x >= b.x) ? 1 : -1;
+    var cx = (b.x + end.x) / 2 + curveAmt * 1.6 * side;
+    var cy = Math.max(b.y + 0.35, (b.y + end.y) / 2 + 0.45 + heightAmt * 1.6);
+    var cz = (b.z + end.z) / 2;
+    M3.flight = { p0: b, p1: { x: cx, y: cy, z: cz }, p2: end };
+  }
+  function flightAt(f) {
+    var q = M3.flight;
+    if (!q) {
+      var b0 = M3.ballStart || M3.ball;
+      return { x: b0.x + (M3.aim.x - b0.x) * f, y: b0.y + (M3.aim.y - b0.y) * f, z: b0.z + (M3.aim.z - b0.z) * f };
+    }
+    var u = 1 - f;
+    return { x: u * u * q.p0.x + 2 * u * f * q.p1.x + f * f * q.p2.x,
+             y: u * u * q.p0.y + 2 * u * f * q.p1.y + f * f * q.p2.y,
+             z: u * u * q.p0.z + 2 * u * f * q.p1.z + f * f * q.p2.z };
+  }
+
   function resolveShot() {
     var aim = M3.aim || { x: 0, y: 1.0, z: goalZ };
     var bx = M3.ball.x, by = M3.ball.y, bz = M3.ball.z;
@@ -661,8 +708,9 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     var first = null, i;
 
     // defenders in the way? sample the path (2D: 15*s radius, h < 60*s)
+    buildFlight();
     for (i = 1; i <= 40; i++) {
-      var f = i / 40, px = bx + (aim.x - bx) * f, pz = bz + (aim.z - bz) * f, py = by + (aim.y - by) * f;
+      var f = i / 40, fp = flightAt(f), px = fp.x, pz = fp.z, py = fp.y;
       if (pz < goalZ + 0.3) break;
       for (var j = 0; j < opps.length; j++) {
         var o = opps[j];
@@ -837,6 +885,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     var p = ptLocal(e);
     aiming = true; aimId = (e.pointerId === undefined ? null : e.pointerId);
     downPt = p;
+    M3.draw = [p];
     M3.phase = 'aim'; M3.path = [{ x: M3.ball.x, y: M3.ball.y, z: M3.ball.z }];
     M3.aim = aimFromScreen(p.x, p.y);
     M3.aimDirty = true;
@@ -854,6 +903,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     var p = ptLocal(e);
     var a = aimFromScreen(p.x, p.y);
     if (a) { M3.aim = a; M3.aimDirty = true; }
+    if (M3.draw && (Math.hypot(p.x - M3.draw[M3.draw.length - 1].x, p.y - M3.draw[M3.draw.length - 1].y) > 4)) M3.draw.push(p);
     if (e.preventDefault) e.preventDefault();
   }
   function onShootUp(e) {
@@ -908,6 +958,44 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     var cw2 = m[3]*x + m[7]*y + m[11]*z + m[15];
     if (cw2 <= 0) return null;
     return { x: (cx / cw2 * 0.5 + 0.5) * cv.clientWidth, y: (0.5 - cy / cw2 * 0.5) * cv.clientHeight };
+  }
+
+  // the drawn shot line: a smooth, tapering, glowing stroke in screen space
+  var lineCv = document.getElementById('line'), lineCtx = lineCv ? lineCv.getContext('2d') : null;
+  function paintDrawnLine() {
+    if (!lineCtx) return;
+    var w = cv.clientWidth, hgt = cv.clientHeight;
+    if (lineCv.width !== Math.round(w * (window.devicePixelRatio || 1))) {
+      var dpr = window.devicePixelRatio || 1;
+      lineCv.width = Math.round(w * dpr); lineCv.height = Math.round(hgt * dpr);
+    }
+    var dpr2 = lineCv.width / Math.max(1, w);
+    lineCtx.setTransform(dpr2, 0, 0, dpr2, 0, 0);
+    lineCtx.clearRect(0, 0, w, hgt);
+    var show = (M3.phase === 'aim' || (M3.phase === 'shot' && M3.marks.length < 3));
+    var pts = M3.draw || [];
+    if (!show || pts.length < 2) return;
+    lineCtx.lineCap = 'round'; lineCtx.lineJoin = 'round';
+    lineCtx.shadowColor = 'rgba(120,255,190,.85)'; lineCtx.shadowBlur = 14;
+    var n = pts.length, i;
+    for (i = 1; i < n; i++) {
+      var f = i / (n - 1);
+      lineCtx.strokeStyle = 'rgba(150,255,205,' + (0.92 - 0.35 * f) + ')';
+      lineCtx.lineWidth = 7.5 * (1 - 0.55 * f) + 1.5;
+      lineCtx.beginPath();
+      lineCtx.moveTo(pts[i - 1].x, pts[i - 1].y);
+      if (i < n - 1) {
+        var mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+        lineCtx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      } else {
+        lineCtx.lineTo(pts[i].x, pts[i].y);
+      }
+      lineCtx.stroke();
+    }
+    // head dot where the finger is
+    var last = pts[n - 1];
+    lineCtx.shadowBlur = 18; lineCtx.fillStyle = 'rgba(200,255,225,.95)';
+    lineCtx.beginPath(); lineCtx.arc(last.x, last.y, 5.5, 0, Math.PI * 2); lineCtx.fill();
   }
 
   // dotted aim line, rebuilt each frame while aiming
@@ -1050,17 +1138,17 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     } else if (M3.phase === 'shot') {
       M3.shotT += dt;
       var f2 = Math.min(1, M3.shotT / Math.max(0.08, M3.shotDur));
-      var b0 = M3.ballStart || (M3.ballStart = { x: M3.ball.x, y: M3.ball.y, z: M3.ball.z });
-      M3.ball.x = b0.x + (M3.aim.x - b0.x) * f2;
-      M3.ball.y = b0.y + (M3.aim.y - b0.y) * f2 + Math.sin(f2 * Math.PI) * 0.25;
-      M3.ball.z = b0.z + (M3.aim.z - b0.z) * f2;
+      if (!M3.ballStart) M3.ballStart = { x: M3.ball.x, y: M3.ball.y, z: M3.ball.z };
+      var fb = flightAt(f2);
+      M3.ball.x = fb.x; M3.ball.y = fb.y + (M3.flight ? 0 : Math.sin(f2 * Math.PI) * 0.25); M3.ball.z = fb.z;
       if (f2 >= 1) { M3.ballStart = null; applyResult(); }
     } else if (M3.phase === 'result') {
       M3.resT += dt;
       if (M3.resT > 1.9) nextChance();
     }
     draw(ballMesh, trs(M3.ball.x, M3.ball.y, M3.ball.z, 0, 1, 1, 1));
-    if (M3.phase === 'aim') {
+    paintDrawnLine();
+    if (M3.phase === 'aim' && !(M3.draw && M3.draw.length > 2)) {
       if (M3.aimDirty || !aimDots.length) { buildAimDots(); M3.aimDirty = false; }
       if (aimDots) { gl.enable(gl.BLEND); gl.depthMask(false); draw(aimDots, ident(mat4()), true, 0.85); gl.depthMask(true); gl.disable(gl.BLEND); }
     } else M3.aimDirty = false;
