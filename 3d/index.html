@@ -461,7 +461,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-14';
+  var BUILD = '2026-12-29-15';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -626,13 +626,18 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   function varyChance() {
     var r = Math.random();
     M3.variant = r < 0.42 ? 'open' : (r < 0.66 ? 'one' : (r < 0.87 ? 'free' : 'tight'));
+    // two genuinely different chances: from the edge of the box, or a one-on-one closer in
+    M3.ctype = Math.random() < 0.6 ? 'edge' : 'close';
+    player.x = M3.ctype === 'close' ? rndN(-1.2, 1.2) : rndN(-2.0, 2.0);
+    player.z = M3.ctype === 'close' ? rndN(-5.2, -4.2) : rndN(-1.6, -0.4);
     keeper.x = 0;
     var amp = 0;
+    var depth = (M3.ctype === 'close') ? -3.6 : 0;   // a one-on-one keeps the same space, closer to goal
     for (var i = 0; i < opps.length; i++) {
       var o = opps[i];
       if (o.bx === undefined) { o.bx = o.x; o.bz = o.z; }
       o.x = o.bx + rndN(-amp, amp);
-      o.z = o.bz + rndN(-0.12, 0.12);
+      o.z = o.bz + depth + rndN(-0.12, 0.12);
     }
   }
   function resetBall() {
@@ -1288,25 +1293,42 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     var t = { goal: 0, save: 0, block: 0, over: 0, out: 0, tackle: 0 }, keep = M3.chance;
     for (var i = 0; i < n; i++) {
       resetBall();
-      if (mode !== 'frame') {
+      if (mode !== 'frame' && mode !== 'edge' && mode !== 'close') {
         M3.ball.x = rndN(-2.2, 2.2);
         M3.ball.z = rndN(-11.0, -8.5);
         M3.ball.y = 0.22;
       }
-      if (mode === 'close' || mode === 'tackle') {
-        for (var si = 0; si < 40; si++) {
+      if (mode === 'edge' || mode === 'close') {
+        player.x = rndN(-1.8, 1.8);
+        player.z = (mode === 'close') ? rndN(-5.2, -4.2) : rndN(-1.6, -0.4);
+        var dz2 = (mode === 'close') ? -3.6 : 0;
+        for (var q2 = 0; q2 < opps.length; q2++) opps[q2].z = opps[q2].bz + dz2;
+        M3.ball.x = player.x + 0.35; M3.ball.z = player.z - 0.55; M3.ball.y = 0.22;
+      }
+      if (mode === 'close' || mode === 'tackle' || mode === 'edge') {
+        for (var si = 0; si < 24; si++) {
+          var pi = -1, pb = 99;
+          for (var pj = 0; pj < opps.length; pj++) {
+            var pbd = Math.hypot(M3.ball.x - opps[pj].x, M3.ball.z - opps[pj].z);
+            if (pbd < pb) { pb = pbd; pi = pj; }
+          }
           for (var dj = 0; dj < opps.length; dj++) {
             var od2 = opps[dj];
             var dP = Math.hypot(player.x - od2.bx, player.z - od2.bz);
             var cA = clampN((8.0 - dP) / 6.0, 0, 1);
-            var wX = od2.bx + clampN((M3.ball.x - od2.bx) * (0.20 + 0.85 * cA), -2.6, 2.6);
-            var wZ = od2.bz + clampN((M3.ball.z - od2.bz) * (0.15 + 0.75 * cA), -2.8, 2.8);
+            var wX, wZ, spd2;
+            if (dj === pi) { wX = M3.ball.x; wZ = M3.ball.z; spd2 = 5.0; }
+            else {
+              wX = od2.bx + clampN((M3.ball.x - od2.bx) * (0.20 + 0.85 * cA), -2.6, 2.6);
+              wZ = od2.bz + clampN((M3.ball.z - od2.bz) * (0.15 + 0.75 * cA), -2.8, 2.8);
+              spd2 = 1.6 + 6.4 * cA;
+            }
             var mdx2 = wX - od2.x, mdz2 = wZ - od2.z, mdist2 = Math.hypot(mdx2, mdz2);
-            var spd2 = 1.6 + 6.4 * cA, st2 = Math.min(mdist2, spd2 * 0.05);
+            var st2 = Math.min(mdist2, spd2 * 0.05);
             if (mdist2 > 0.0001) { od2.x += mdx2 / mdist2 * st2; od2.z += mdz2 / mdist2 * st2; }
           }
         }
-        if (mode === 'tackle') {
+        if (mode === 'tackle' || mode === 'edge' || mode === 'close') {
           var tackled = false;
           for (var tk = 0; tk < opps.length; tk++) {
             if (Math.hypot(M3.ball.x - opps[tk].x, M3.ball.z - opps[tk].z) < TACKLE_R) tackled = true;
@@ -1315,7 +1337,11 @@ html,body{height:100%;background:#06100c;overflow:hidden;
         }
       }
       var ax, ay;
-      if (mode === 'play' || mode === 'close' || mode === 'tackle') {
+      if (mode === 'high' || mode === 'low') {
+        var hs = Math.random() < 0.5 ? -1 : 1;
+        ax = hs * rndN(halfGW * 0.30, halfGW * 0.92);
+        ay = (mode === 'high') ? rndN(1.85, 2.25) : rndN(0.30, 0.80);
+      } else if (mode === 'play' || mode === 'close' || mode === 'tackle') {
         var kxp = (M3.keeper && M3.keeper.x) || 0;
         var sidep = kxp >= 0 ? -1 : 1;
         ax = sidep * rndN(halfGW * 0.30, halfGW * 0.92);
