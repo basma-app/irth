@@ -221,23 +221,50 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     return mesh(o);
   })();
   var standWall = box(1, 1, 1, [0.20,0.24,0.30]);
-  var crowdMesh = (function () {
-    var o = [], cols = [[0.85,0.28,0.30],[0.90,0.82,0.35],[0.30,0.55,0.85],[0.85,0.85,0.88],[0.35,0.75,0.45],[0.75,0.45,0.85],[0.95,0.55,0.25]];
-    var rows = 9, perRow = 30, zFront = -pitchL/2 - 7.4;
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < perRow; c++) {
-        if (Math.random() < 0.12) continue;
-        var cx = -pitchW/2 - 3.5 + (c + Math.random() * 0.6) * ((pitchW + 7) / perRow);
-        var cy = 0.8 + r * 0.34;                     // raked rows climbing the stand
-        var cz = zFront + r * 0.30;
-        var col = cols[(Math.random() * cols.length) | 0], rw = 0.13 + Math.random() * 0.06;
-        pushTri(o, [cx-rw,cy,cz], [cx+rw,cy,cz], [cx+rw,cy+rw*2.4,cz], col, [0,0,1]);
-        pushTri(o, [cx-rw,cy,cz], [cx+rw,cy+rw*2.4,cz], [cx-rw,cy+rw*2.4,cz], col, [0,0,1]);
+  function standMesh(width, rows, rowH, rowD) {
+    var o = [], w = width/2, r, tread = [0.30,0.33,0.38], riser = [0.15,0.17,0.21], front = [0.12,0.14,0.18];
+    for (r = 0; r < rows; r++) {
+      var z0 = r*rowD, z1 = z0 + rowD, y0 = r*rowH, y1 = y0 + rowH;
+      pushTri(o, [-w,y1,z0], [w,y1,z0], [w,y1,z1], tread, [0,1,0]);
+      pushTri(o, [-w,y1,z0], [w,y1,z1], [-w,y1,z1], tread, [0,1,0]);
+      pushTri(o, [-w,y0,z0], [w,y0,z0], [w,y1,z0], riser, [0,0,1]);
+      pushTri(o, [-w,y0,z0], [w,y1,z0], [-w,y1,z0], riser, [0,0,1]);
+    }
+    return mesh(o);
+  }
+  function crowdMesh(width, rows, rowH, rowD, seed) {
+    var o = [], w = width/2, r, c, cols = [[0.85,0.28,0.30],[0.90,0.82,0.35],[0.30,0.55,0.85],[0.85,0.85,0.88],[0.35,0.75,0.45],[0.75,0.45,0.85],[0.95,0.55,0.25]];
+    for (r = 0; r < rows; r++) {
+      var per = Math.floor(width / 0.78), zc = r*rowD + rowD*0.45, yb = (r+1)*rowH + 0.02;
+      for (c = 0; c < per; c++) {
+        if (Math.random() < 0.14) continue;
+        var cx = -w + (c + 0.5) * (width / per) + (Math.random()-0.5)*0.12;
+        var col = cols[(Math.random() * cols.length) | 0], rw = 0.13 + Math.random()*0.05, hh = rw*2.3;
+        pushTri(o, [cx-rw,yb,zc], [cx+rw,yb,zc], [cx+rw,yb+hh,zc], col, [0,0,1]);
+        pushTri(o, [cx-rw,yb,zc], [cx+rw,yb+hh,zc], [cx-rw,yb+hh,zc], col, [0,0,1]);
       }
     }
     return mesh(o);
+  }
+  var ROWS = 6, ROWH = 0.72, ROWD = 0.75;
+  var farStand = standMesh(pitchW + 14, ROWS, ROWH, ROWD), farCrowd = crowdMesh(pitchW + 14, ROWS, ROWH, ROWD);
+  var sideStand = standMesh(pitchL + 8, ROWS, ROWH, ROWD), sideCrowd = crowdMesh(pitchL + 8, ROWS, ROWH, ROWD);
+  var goalW = 7.2, goalH = 2.4, goalZ = -pitchL/2, netD = 1.5;
+  var netMesh = (function () {
+    var o = [], i, t = 0.035, w = goalW/2, col = [0.92,0.96,0.95];
+    function vline(x, z) { pushTri(o, [x-t,0,z], [x+t,0,z], [x+t,goalH,z], col, [0,0,1]); pushTri(o, [x-t,0,z], [x+t,goalH,z], [x-t,goalH,z], col, [0,0,1]); }
+    function hline(y, z) { pushTri(o, [-w,y-t,z], [w,y-t,z], [w,y+t,z], col, [0,0,1]); pushTri(o, [-w,y-t,z], [w,y+t,z], [-w,y+t,z], col, [0,0,1]); }
+    for (i = 0; i <= 12; i++) vline(-w + (goalW/12)*i, goalZ - netD);
+    for (i = 0; i <= 6; i++) hline((goalH/6)*i, goalZ - netD);
+    for (i = 0; i <= 4; i++) {
+      var y = (goalH/4)*i, z = goalZ - netD;
+      pushTri(o, [-w,y-t,goalZ], [-w,y-t,z], [-w,y+t,z], col, [-1,0,0]);
+      pushTri(o, [-w,y-t,goalZ], [-w,y+t,z], [-w,y+t,goalZ], col, [-1,0,0]);
+      pushTri(o, [w,y-t,goalZ], [w,y-t,z], [w,y+t,z], col, [1,0,0]);
+      pushTri(o, [w,y-t,goalZ], [w,y+t,z], [w,y+t,goalZ], col, [1,0,0]);
+    }
+    return mesh(o);
   })();
-  var goalW = 7.2, goalH = 2.4, goalZ = -pitchL/2;
   var post = box(0.16, goalH, 0.16, M.goal), bar = box(goalW, 0.16, 0.16, M.goal);
 
   function kitMeshes(shirt, shirt2, shorts, socks, boots) {
@@ -281,7 +308,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     { x: -1.2, z: -15.5, yaw: Math.PI }
   ];
   var keeper = { x: 0, z: -23.4, yaw: Math.PI };
-  var camPos = [0, 5.7, 10.6], camAt = [0, 0.9, -4.4];
+  var camPos = [0, 5.9, 10.6], camAt = [0, 1.1, -3.6];
   var joy = { active: false, dx: 0, dy: 0, id: null };
 
   /* ---------- joystick ---------- */
@@ -384,13 +411,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     if (moving) { phase += dt * 11; player.yaw = Math.atan2(mx, mz); }
 
     // camera follows behind and above, looking slightly ahead of the player
-    var tx = player.x * 0.35, tz = player.z + 10.6, ty = 5.7;
+    var tx = player.x * 0.35, tz = player.z + 10.6, ty = 5.9;
     camPos[0] += (tx - camPos[0]) * Math.min(1, dt * 3.2);
     camPos[1] += (ty - camPos[1]) * Math.min(1, dt * 3.2);
     camPos[2] += (tz - camPos[2]) * Math.min(1, dt * 3.2);
     camAt[0] += (player.x * 0.7 - camAt[0]) * Math.min(1, dt * 4);
-    camAt[1] += (0.9 - camAt[1]) * Math.min(1, dt * 4);
-    camAt[2] += (player.z - 4.4 - camAt[2]) * Math.min(1, dt * 4);
+    camAt[1] += (1.1 - camAt[1]) * Math.min(1, dt * 4);
+    camAt[2] += (player.z - 3.6 - camAt[2]) * Math.min(1, dt * 4);
 
     proj = persp(44 * Math.PI/180, cv.width / cv.height, 0.4, 140);
     view = lookAt(camPos, camAt, [0,1,0]);
@@ -406,17 +433,21 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     draw(pitchMesh, ident(mat4()), false);
     for (var li = 0; li < lines.length; li++) draw(lines[li], ident(mat4()), true);
 
-    // far stand behind the goal
-    draw(standWall, trs(0, 2.9, -pitchL/2 - 9.6, 0, pitchW + 12, 5.8, 4.4));
-    draw(standWall, trs(0, 0.35, -pitchL/2 - 5.6, 0, pitchW + 9, 0.7, 0.5));
-    draw(crowdMesh, ident(mat4()), true);
-    draw(standWall, trs(-pitchW/2 - 5.2, 2.4, 0, 0, 2.4, 4.8, pitchL + 12));
-    draw(standWall, trs(pitchW/2 + 5.2, 2.4, 0, 0, 2.4, 4.8, pitchL + 12));
+    // stadium: far stand behind the goal, then the two side stands
+    draw(farStand, trs(0, 0, -pitchL/2 - 2.0, 0, 1, 1, 1));
+    draw(farCrowd, trs(0, 0, -pitchL/2 - 2.0, 0, 1, 1, 1), true);
+    draw(sideStand, trs(-pitchW/2 - 3.2, 0, 0, Math.PI/2, 1, 1, 1));
+    draw(sideCrowd, trs(-pitchW/2 - 3.2, 0, 0, Math.PI/2, 1, 1, 1), true);
+    draw(sideStand, trs(pitchW/2 + 3.2, 0, 0, -Math.PI/2, 1, 1, 1));
+    draw(sideCrowd, trs(pitchW/2 + 3.2, 0, 0, -Math.PI/2, 1, 1, 1), true);
 
     // goal at the far end
     draw(post, trs(-goalW/2, goalH/2, goalZ, 0, 1, 1, 1));
     draw(post, trs(goalW/2, goalH/2, goalZ, 0, 1, 1, 1));
     draw(bar, trs(0, goalH, goalZ, 0, 1, 1, 1));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    draw(netMesh, ident(mat4()), true, 0.34);
+    gl.depthMask(true);
 
     // shadows first (they sit on the ground)
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -424,13 +455,16 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     draw(shadowMesh, trs(player.x, 0.02, player.z, 0, 1.15, 1, 1.5), true, 0.34);
     gl.depthMask(true);
 
-    var oi;
+    var oi, sway = Math.sin(now / 900), sway2 = Math.cos(now / 1300);
     for (oi = 0; oi < opps.length; oi++) {
-      draw(shadowMesh, trs(opps[oi].x, 0.02, opps[oi].z, 0, 1.0, 1, 1.3), true, 0.30);
-      drawPlayer(opps[oi].x, opps[oi].z, opps[oi].yaw, 0, false, 'away');
+      var ox = opps[oi].x + sway * 0.16 * (oi % 2 ? 1 : -1), oz = opps[oi].z + sway2 * 0.10;
+      var oyaw = Math.atan2(player.x - ox, player.z - oz);
+      draw(shadowMesh, trs(ox, 0.02, oz, 0, 1.0, 1, 1.3), true, 0.30);
+      drawPlayer(ox, oz, oyaw, now / 520 + oi, true, 'away');
     }
-    draw(shadowMesh, trs(keeper.x, 0.02, keeper.z, 0, 1.0, 1, 1.3), true, 0.30);
-    drawPlayer(keeper.x, keeper.z, keeper.yaw, 0, false, 'keep');
+    var kx = keeper.x + Math.sin(now / 700) * 0.55;
+    draw(shadowMesh, trs(kx, 0.02, keeper.z, 0, 1.0, 1, 1.3), true, 0.30);
+    drawPlayer(kx, keeper.z, keeper.yaw, now / 600, true, 'keep');
     drawPlayer(player.x, player.z, player.yaw, phase, moving);
     gl.disable(gl.BLEND);
     draw(ballMesh, trs(player.x + 0.42, 0.22, player.z + 0.55, 0, 1, 1, 1));
