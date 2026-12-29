@@ -5,6 +5,9 @@
 <title>إرث — مسيرة لاعب</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080d12">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
@@ -171,6 +174,9 @@ input:focus{outline:none;border-color:#2fbf71}
 .pmSeg button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid #22323f;background:#0f1a24;
   color:#cfe3ff;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
 .pmSeg button.on{background:linear-gradient(180deg,#5be08e,#2fbf71);color:#08120c;border-color:#2fbf71}
+
+.buildId{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 6px);left:10px;font-size:10.5px;
+  color:#5f7285;letter-spacing:.2px;pointer-events:none;z-index:5}
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#070d10">
@@ -198,6 +204,7 @@ input:focus{outline:none;border-color:#2fbf71}
     <div class="menu-btns">
       <button class="btn" id="btnStart">ابدأ مسيرتك</button>
       <button class="btn alt" id="btnContinue" style="display:none">كمّل من حيث وقفت</button>
+      <div class="tiny" id="bMenu" style="margin-top:18px;text-align:center;color:#5f7285">إصدار —</div>
       <p class="tiny" style="text-align:center;margin-top:8px">ارسم خط بصباعك والكورة بتمشي عليه</p>
     </div>
   </section>
@@ -530,6 +537,7 @@ input:focus{outline:none;border-color:#2fbf71}
   <!-- ================= PRE-MATCH ================= -->
   <section id="s-prematch" class="screen">
     <div class="tiny" id="pmStep" style="margin-top:4px">١ من ٣</div>
+    <div class="tiny" id="bPM" style="color:#5f7285;margin-top:2px">إصدار —</div>
     <div class="pmBars" id="pmBars"><i class="on"></i><i></i><i></i></div>
     <h1 class="h1" id="pmTitle">غرفة الملابس</h1>
     <p class="tiny" id="pmSub" style="margin-top:6px">—</p>
@@ -2572,6 +2580,32 @@ window.Scene = (function () {
 
   function toAr(n) { return String(n); }
 
+  // ---- build id + self-heal against a stale cached build -------------------
+  var BUILD = '29/12-3';
+  function paintBuild() {
+    var t = 'إصدار <span dir="ltr" style="unicode-bidi:isolate">' + BUILD + '</span>';
+    var a = $('bMenu'), b = $('bPM');
+    if (a) a.innerHTML = t;
+    if (b) b.innerHTML = t;
+  }
+  // the HTML is served with max-age=600, so a phone can sit on an old copy for ten minutes.
+  // HEAD the live file (no-store) and reload once if the server's copy is newer than this build.
+  var BUILD_TS = 1798550932944;
+  function checkBuild() {
+    try {
+      fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        var lm = Date.parse(r.headers.get('last-modified') || '');
+        if (!lm || lm <= BUILD_TS + 30000) return;
+        var seen = 'irth_seen_' + lm;
+        if (sessionStorage.getItem(seen)) return;
+        sessionStorage.setItem(seen, '1');
+        location.replace(location.pathname + '?v=' + lm);
+      }).catch(function () {});
+    } catch (e) {}
+  }).catch(function () {});
+    } catch (e) {}
+  }
+
   // goals elsewhere in the match land as the clock reaches their minute, not at the next chance,
   // so the scoreboard moves while you are still on the ball
   function applyEventsUpTo(minute) {
@@ -4146,7 +4180,9 @@ window.Scene = (function () {
     return false;
   }
 
-  document.addEventListener('DOMContentLoaded', function () { if (debugBoot()) init(); });
+  document.addEventListener('DOMContentLoaded', function () {
+    paintBuild();
+    checkBuild(); if (debugBoot()) init(); });
   if (document.readyState !== 'loading') { if (debugBoot()) init(); }
 })();
 
