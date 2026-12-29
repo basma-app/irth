@@ -1150,10 +1150,16 @@ window.Scene = (function () {
       else if (S.react.kind === 'goal') { jy = Math.abs(Math.sin(rt * 3)) * 1.2 * s; }
       else if ((S.react.kind === 'save' || S.react.kind === 'block') && p.blocks) { jy = -Math.abs(Math.sin(rt * 5)) * 2.4 * s; }
     }
-    var bob = Math.sin(t * 2.1) * 1.1 * s + jy;
+    // how hard this player is actually moving drives the stride: standing players barely
+    // shuffle, a full run swings the legs hard and fast (this is what killed the "sliding" look)
+    var mv = (typeof p.move === 'number') ? p.move : 0.22;
+    var spd = 2.1 + mv * 6.2;
+    var bobAmp = 0.9 + mv * 1.5;
+    var stepAmp = 2.6 + mv * 3.8;
+    var bob = Math.sin(t * spd) * bobAmp * s + jy;
     var legH = 27 * s, bodyH = 21 * s, headR = 6.4 * s;
     drawShadow(x, y, 13 * s, 0.34);
-    var step = Math.sin(t * 2.1) * 3 * s;
+    var step = Math.sin(t * spd) * stepAmp * s;
     ctx.strokeStyle = kit.shorts; ctx.lineWidth = 5.4 * s; ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x - 3.2 * s, y - legH + bob); ctx.lineTo(x - 4.6 * s - step, y);
@@ -1248,12 +1254,17 @@ window.Scene = (function () {
     if (!(S.phase === 'draw' || S.phase === 'drawing' || S.phase === 'fly' || S.phase === 'loose')) return;
     var s = scaleAt(S.start.y) * 1.18;
     var kick = S.phase === 'fly' ? clamp((S.travelled || 0) / 55, 0, 1) : 0;
+    var jm = 0;
+    if (S.joy && S.joy.active && (S.phase === 'draw' || S.phase === 'loose')) {
+      jm = Math.min(1, Math.sqrt(S.joy.dx * S.joy.dx + S.joy.dy * S.joy.dy));
+    }
     var p = {
       x: S.start.x - 5 * s + kick * 7 * s,
       y: S.start.y + 9 * s,
       s: s,
       kit: { shirt: '#2f6fd0', shorts: '#0f2b52', skin: '#c98d63', hair: '#151515' },
-      stride: 0.2 + kick * 0.9
+      stride: 0.2 + kick * 0.9,
+      move: Math.max(jm, kick * 0.8)
     };
     drawPlayer(p);
     ctx.save();
@@ -1731,8 +1742,12 @@ window.Scene = (function () {
       for (var pi = 0; pi < S.players.length; pi++) {
         var pl = S.players[pi];
         var ph = S.clock * (pl.blocks ? 0.55 : 0.42) + pl.ph;
-        pl.x = pl.hx + Math.sin(ph) * pl.amp;
-        pl.y = pl.hy + Math.sin(ph * 1.37 + 1.1) * pl.amp * 0.32;
+        var nx = pl.hx + Math.sin(ph) * pl.amp;
+        var ny = pl.hy + Math.sin(ph * 1.37 + 1.1) * pl.amp * 0.32;
+        var vx = nx - pl.x, vy = ny - pl.y;
+        var v = Math.sqrt(vx * vx + vy * vy) / Math.max(0.001, dt);
+        pl.x = nx; pl.y = ny;
+        pl.move = clamp(v / 55, 0, 1);
       }
     }
     if (S.zoom > 0) S.zoom = Math.max(0, S.zoom - dt * 1.15);
