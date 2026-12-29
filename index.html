@@ -759,6 +759,9 @@ window.Scene = (function () {
     L.crowd = null;
     L.sideCrowd = null;
     L.ex0 = -W * 0.20; L.exw = W * 1.40;
+    L.joyR = clamp(Math.min(W, H) * 0.115, 34, 62);
+    L.joyX = L.joyR * 1.45 + 16;
+    L.joyY = H - L.joyR * 1.55 - 96;
   }
 
   function crowd() {
@@ -945,6 +948,30 @@ window.Scene = (function () {
       ctx.beginPath(); ctx.moveTo(b.x, b.y + 5); ctx.lineTo(c.x, c.y + 5); ctx.stroke();
     }
   }
+  function drawJoystick() {
+    if (!L.joyR || !(S.phase === 'draw' || S.phase === 'drawing')) return;
+    var a = S.joy && S.joy.active ? 1 : 0.62;
+    var kx = L.joyX + (S.joy ? S.joy.dx : 0) * L.joyR * 0.62;
+    var ky = L.joyY + (S.joy ? S.joy.dy : 0) * L.joyR * 0.62;
+    ctx.save();
+    ctx.globalAlpha = 0.72 * a;
+    ctx.fillStyle = 'rgba(4,12,11,0.78)';
+    ctx.beginPath(); ctx.arc(L.joyX, L.joyY, L.joyR, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,240,205,0.48)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(L.joyX, L.joyY, L.joyR, 0, 6.283); ctx.stroke();
+    ctx.globalAlpha = 0.82 * a;
+    var kg = ctx.createRadialGradient(kx, ky - L.joyR * 0.3, 2, kx, ky, L.joyR * 0.52);
+    kg.addColorStop(0, '#d9f7e8'); kg.addColorStop(1, '#2fbf71');
+    ctx.fillStyle = kg;
+    ctx.beginPath(); ctx.arc(kx, ky, L.joyR * 0.46, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 0.72 * a;
+    ctx.fillStyle = '#bff3d8';
+    ctx.font = '800 ' + Math.round(L.joyR * 0.30) + 'px system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('حرّك', L.joyX, L.joyY - L.joyR - 6);
+    ctx.restore();
+  }
+
   function drawRoof() {
     var h = H * 0.075;
     var g = ctx.createLinearGradient(0, 0, 0, h * 1.7);
@@ -1363,6 +1390,7 @@ window.Scene = (function () {
     S.total = 0;
     S.hintT = 0;
     S.clock = 0;
+    S.joy = { active: false, id: null, dx: 0, dy: 0 };
     camCut = (camCut + 1 + ((Math.random() * 2) | 0)) % CAM_CUTS.length;
     var cc = CAM_CUTS[camCut];
     S.cam = { dx: cc.dx * W, dy: cc.dy * H, z: cc.z, r: cc.r };
@@ -1515,13 +1543,28 @@ window.Scene = (function () {
     if (S.phase !== 'draw') return;
     Sfx.init(); Sfx.resume(); Sfx.crowdOn();
     var p = pt(e);
-    if (dist(p, S.start) > S.ballR * 4.6) return;
+    if (dist(p, S.start) > S.ballR * 4.6) {
+      if (L.joyR && dist(p, { x: L.joyX, y: L.joyY }) <= L.joyR * 1.7) {
+        S.joy.active = true; S.joy.id = e.pointerId;
+        S.joy.dx = clamp((p.x - L.joyX) / L.joyR, -1, 1);
+        S.joy.dy = clamp((p.y - L.joyY) / L.joyR, -1, 1);
+        e.preventDefault();
+      }
+      return;
+    }
     S.phase = 'drawing';
     try { Sfx.crowdSwell(0.05, 0.9); } catch (e) {}
     S.path = [{ x: S.start.x, y: S.start.y }, p];
     e.preventDefault();
   }
   function onMove(e) {
+    if (S.joy && S.joy.active) {
+      var jp = pt(e);
+      S.joy.dx = clamp((jp.x - L.joyX) / L.joyR, -1, 1);
+      S.joy.dy = clamp((jp.y - L.joyY) / L.joyR, -1, 1);
+      e.preventDefault();
+      return;
+    }
     if (S.phase !== 'drawing') return;
     var p = pt(e);
     if (dist(p, S.path[S.path.length - 1]) < 4) return;
@@ -1530,6 +1573,10 @@ window.Scene = (function () {
     e.preventDefault();
   }
   function onUp(e) {
+    if (S.joy && S.joy.active) {
+      S.joy.active = false; S.joy.dx = 0; S.joy.dy = 0;
+      return;
+    }
     if (S.phase !== 'drawing') return;
     S.phase = 'draw';
     if (S.path.length < 3 || pathLen(S.path) < 30) { S.path = []; return; }
@@ -1554,6 +1601,12 @@ window.Scene = (function () {
   }
 
   function update(dt, now) {
+    if (S.joy && S.joy.active && S.phase === 'draw' && S.sc) {
+      var sp = W * 0.55;
+      S.start.x = clamp(S.start.x + S.joy.dx * sp * dt, W * 0.13, W * 0.87);
+      S.start.y = clamp(S.start.y + S.joy.dy * sp * dt * 0.42, H * 0.58, H * 0.90);
+      if (S.hintT < 6) S.hintT = 6;
+    }
     S.hintT += dt;
     S.clock += dt;
     if (S.keeper && S.phase !== 'idle') {
@@ -1693,6 +1746,8 @@ window.Scene = (function () {
     }
     ctx.restore();
 
+    drawJoystick();
+
     var vg = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, H * 0.9);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
     vg.addColorStop(1, 'rgba(0,0,0,0.42)');
@@ -1715,6 +1770,7 @@ window.Scene = (function () {
     start: function (sc, cb) { resize(); onOutcome = cb; setScenario(sc); },
     get cam() { return S.cam; },
     get ballStart() { return S.start; },
+    get joy() { return S.joy; },
     get layout() { return L; },
     stop: stop,
     sfx: Sfx,
