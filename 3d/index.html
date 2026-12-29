@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إرث 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080d12">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#06100c;overflow:hidden;
+  font-family:"Segoe UI","Noto Naskh Arabic",system-ui,-apple-system,sans-serif;color:#eef4f8;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:12px;background:rgba(8,16,24,.72);
+  border:1px solid #1e2b38;border-radius:14px;padding:8px 12px;font-size:13px;font-weight:800;line-height:1.5}
+.hud small{display:block;font-size:10.5px;color:#8ba0b3;font-weight:600}
+#fps{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;background:rgba(8,16,24,.72);
+  border:1px solid #1e2b38;border-radius:12px;padding:6px 9px;font-size:11.5px;color:#8df0b8;font-weight:800}
+#joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:104px;height:104px;
+  border-radius:50%;border:2px solid rgba(141,240,184,.35);background:rgba(10,26,20,.45)}
+#joy i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#9ff0c0,#2fbf71);opacity:.9}
+#hint{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 8px);right:0;left:0;text-align:center;
+  font-size:11.5px;color:#7f97ab}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><span id="score">0 - 0</span><small id="min">1' · فرصة 1 من 10</small></div>
+<div id="fps">-- fps</div>
+<div id="joy"><i></i></div>
+<div id="hint">حرّك اللاعب بالعصا</div>
+<script>
+/* إرث 3D — minimal WebGL renderer: pitch, perspective camera behind the player, one player + ball */
+(function () {
+  var cv = document.getElementById('cv');
+  var gl = cv.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+        || cv.getContext('experimental-webgl');
+  if (!gl) { document.getElementById('hint').textContent = 'المتصفح مش بيدعم WebGL'; return; }
+
+  /* ---------- math ---------- */
+  function mat4() { return new Float32Array(16); }
+  function ident(m) { m[0]=1;m[1]=0;m[2]=0;m[3]=0; m[4]=0;m[5]=1;m[6]=0;m[7]=0; m[8]=0;m[9]=0;m[10]=1;m[11]=0; m[12]=0;m[13]=0;m[14]=0;m[15]=1; return m; }
+  function mul(a, b) {
+    var o = mat4(), i, j, k, s;
+    for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) {
+      s = 0; for (k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k];
+      o[i * 4 + j] = s;
+    }
+    return o;
+  }
+  function persp(fovy, asp, near, far) {
+    var f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far), m = mat4();
+    m[0] = f / asp; m[5] = f; m[10] = (far + near) * nf; m[11] = -1; m[14] = 2 * far * near * nf;
+    return m;
+  }
+  function lookAt(eye, at, up) {
+    var zx = eye[0]-at[0], zy = eye[1]-at[1], zz = eye[2]-at[2];
+    var zl = Math.hypot(zx, zy, zz) || 1; zx/=zl; zy/=zl; zz/=zl;
+    var xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+    var xl = Math.hypot(xx, xy, xz) || 1; xx/=xl; xy/=xl; xz/=xl;
+    var yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    var m = mat4();
+    m[0]=xx; m[1]=yx; m[2]=zx; m[3]=0;
+    m[4]=xy; m[5]=yy; m[6]=zy; m[7]=0;
+    m[8]=xz; m[9]=yz; m[10]=zz; m[11]=0;
+    m[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+    m[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+    m[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+    m[15]=1;
+    return m;
+  }
+  function trs(x, y, z, yaw, sx, sy, sz) {
+    var c = Math.cos(yaw), s = Math.sin(yaw), m = ident(mat4());
+    m[0] = c * sx; m[1] = 0; m[2] = -s * sx; m[3] = 0;
+    m[4] = 0; m[5] = sy; m[6] = 0; m[7] = 0;
+    m[8] = s * sz; m[9] = 0; m[10] = c * sz; m[11] = 0;
+    m[12] = x; m[13] = y; m[14] = z; m[15] = 1;
+    return m;
+  }
+
+  /* ---------- shaders ---------- */
+  var VS = 'attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol;' +
+    'uniform mat4 uMVP; varying vec3 vN; varying vec3 vC; varying float vY;' +
+    'void main(){ gl_Position = uMVP * vec4(aPos,1.0); vN = aNor; vC = aCol; vY = aPos.y; }';
+  var FS = 'precision mediump float; varying vec3 vN; varying vec3 vC; varying float vY;' +
+    'uniform float uUnlit; uniform float uAlpha;' +
+    'void main(){' +
+    '  vec3 L = normalize(vec3(0.35,0.86,0.38));' +
+    '  float d = max(dot(normalize(vN), L), 0.0);' +
+    '  vec3 col = vC * (0.55 + 0.65*d);' +
+    '  col = mix(col, vC, uUnlit);' +
+    '  gl_FragColor = vec4(col, uAlpha);' +
+    '}';
+  function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; }
+  var prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  var aPos = gl.getAttribLocation(prog, 'aPos'), aNor = gl.getAttribLocation(prog, 'aNor'),
+      aCol = gl.getAttribLocation(prog, 'aCol'), uMVP = gl.getUniformLocation(prog, 'uMVP'),
+      uUnlit = gl.getUniformLocation(prog, 'uUnlit'),
+      uAlpha = gl.getUniformLocation(prog, 'uAlpha');
+
+  /* ---------- geometry ---------- */
+  function mesh(verts) {
+    var m = { n: verts.length / 9, buf: gl.createBuffer() };
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    return m;
+  }
+  function pushTri(out, a, b, c, col, nrm) {
+    var n = nrm || faceNormal(a, b, c);
+    out.push(a[0],a[1],a[2], n[0],n[1],n[2], col[0],col[1],col[2]);
+    out.push(b[0],b[1],b[2], n[0],n[1],n[2], col[0],col[1],col[2]);
+    out.push(c[0],c[1],c[2], n[0],n[1],n[2], col[0],col[1],col[2]);
+  }
+  function faceNormal(a, b, c) {
+    var ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+    var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, l=Math.hypot(nx,ny,nz)||1;
+    return [nx/l, ny/l, nz/l];
+  }
+  function box(w, h, d, col, topCol) {
+    var x=w/2, y=h/2, z=d/2, o=[], t=topCol||col;
+    var p=[[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z]];
+    pushTri(o,p[0],p[1],p[2],col); pushTri(o,p[0],p[2],p[3],col);
+    pushTri(o,p[5],p[4],p[7],col); pushTri(o,p[5],p[7],p[6],col);
+    pushTri(o,p[4],p[0],p[3],col); pushTri(o,p[4],p[3],p[7],col);
+    pushTri(o,p[1],p[5],p[6],col); pushTri(o,p[1],p[6],p[2],col);
+    pushTri(o,p[3],p[2],p[6],t); pushTri(o,p[3],p[6],p[7],t);
+    pushTri(o,p[4],p[5],p[1],col); pushTri(o,p[4],p[1],p[0],col);
+    return mesh(o);
+  }
+  function disc(r, seg, col) {
+    var o = [], c = [0,0,0];
+    for (var i = 0; i < seg; i++) {
+      var a0 = i/seg*Math.PI*2, a1 = (i+1)/seg*Math.PI*2;
+      pushTri(o, c, [Math.cos(a0)*r,0,Math.sin(a0)*r], [Math.cos(a1)*r,0,Math.sin(a1)*r], col, [0,1,0]);
+    }
+    return mesh(o);
+  }
+  function sphere(r, rings, segs, col) {
+    var o = [];
+    for (var i = 0; i < rings; i++) {
+      var t0 = i/rings*Math.PI, t1 = (i+1)/rings*Math.PI;
+      for (var j = 0; j < segs; j++) {
+        var p0 = j/segs*Math.PI*2, p1 = (j+1)/segs*Math.PI*2;
+        var A = [Math.sin(t0)*Math.cos(p0)*r, Math.cos(t0)*r, Math.sin(t0)*Math.sin(p0)*r];
+        var B = [Math.sin(t0)*Math.cos(p1)*r, Math.cos(t0)*r, Math.sin(t0)*Math.sin(p1)*r];
+        var C = [Math.sin(t1)*Math.cos(p1)*r, Math.cos(t1)*r, Math.sin(t1)*Math.sin(p1)*r];
+        var D = [Math.sin(t1)*Math.cos(p0)*r, Math.cos(t1)*r, Math.sin(t1)*Math.sin(p0)*r];
+        pushTri(o, A, B, C, col, A); pushTri(o, A, C, D, col, A);
+      }
+    }
+    return mesh(o);
+  }
+  function quadXZ(w, d, col, y) {
+    var x=w/2, z=d/2, o=[];
+    pushTri(o, [-x,y,-z], [x,y,-z], [x,y,z], col, [0,1,0]);
+    pushTri(o, [-x,y,-z], [x,y,z], [-x,y,z], col, [0,1,0]);
+    return mesh(o);
+  }
+
+  var M = {
+    grassLight: [0.13,0.42,0.24], grassDark: [0.10,0.34,0.19],
+    line: [0.86,0.94,0.90], home: [0.18,0.44,0.82], homeShorts: [0.06,0.17,0.32],
+    skin: [0.79,0.55,0.39], hair: [0.08,0.08,0.08], ball: [0.95,0.96,0.94],
+    goal: [0.92,0.96,0.95], shadow: [0.02,0.06,0.03]
+  };
+
+  var pitchW = 34, pitchL = 52;              // world units, metres-ish
+  var stripes = [], i;
+  for (i = 0; i < 10; i++) {
+    var z0 = -pitchL/2 + (pitchL/10)*i, z1 = z0 + pitchL/10;
+    stripes.push({ z0: z0, z1: z1, col: i % 2 ? M.grassLight : M.grassDark });
+  }
+  var pitchMesh = (function () {
+    var o = [];
+    for (var k = 0; k < stripes.length; k++) {
+      var s = stripes[k];
+      pushTri(o, [-pitchW/2,0,s.z0], [pitchW/2,0,s.z0], [pitchW/2,0,s.z1], s.col, [0,1,0]);
+      pushTri(o, [-pitchW/2,0,s.z0], [pitchW/2,0,s.z1], [-pitchW/2,0,s.z1], s.col, [0,1,0]);
+    }
+    return mesh(o);
+  })();
+
+  var lineThick = 0.18;
+  function lineMesh(x0, z0, x1, z1) {
+    var o = [], dx = x1-x0, dz = z1-z0, l = Math.hypot(dx, dz), nx = -dz/l*lineThick/2, nz = dx/l*lineThick/2;
+    var y = 0.012;
+    pushTri(o, [x0+nx,y,z0+nz], [x1+nx,y,z1+nz], [x1-nx,y,z1-nz], M.line, [0,1,0]);
+    pushTri(o, [x0+nx,y,z0+nz], [x1-nx,y,z1-nz], [x0-nx,y,z0-nz], M.line, [0,1,0]);
+    return mesh(o);
+  }
+  var lines = [
+    lineMesh(-pitchW/2, -pitchL/2, pitchW/2, -pitchL/2),
+    lineMesh(-pitchW/2, pitchL/2, pitchW/2, pitchL/2),
+    lineMesh(-pitchW/2, -pitchL/2, -pitchW/2, pitchL/2),
+    lineMesh(pitchW/2, -pitchL/2, pitchW/2, pitchL/2),
+    lineMesh(-pitchW/2, 0, pitchW/2, 0)
+  ];
+
+  var skyMesh = (function () {
+    var o = [], R = 120, y = -2;
+    var top = [0.055,0.085,0.135], hor = [0.09,0.15,0.20];
+    pushTri(o, [-R,y,-R], [R,y,-R], [R,60,-R], hor, [0,0,1]);
+    pushTri(o, [-R,y,-R], [R,60,-R], [-R,60,-R], top, [0,0,1]);
+    return mesh(o);
+  })();
+  var standWall = box(1, 1, 1, [0.10,0.13,0.17]);
+  var crowdMesh = (function () {
+    var o = [], cols = [[0.85,0.28,0.30],[0.90,0.82,0.35],[0.30,0.55,0.85],[0.85,0.85,0.88],[0.35,0.75,0.45],[0.75,0.45,0.85]];
+    for (var c = 0; c < 120; c++) {
+      var cx = -pitchW/2 - 1.6 + Math.random() * (pitchW + 3.2);
+      var cy = 5.4 + Math.random() * 3.4;
+      var cz = -pitchL/2 - 5.2 + Math.random() * 2.2;
+      var col = cols[(Math.random() * cols.length) | 0], r = 0.16 + Math.random() * 0.1;
+      var p0 = [cx-r,cy,cz], p1 = [cx+r,cy,cz], p2 = [cx+r,cy+r*2,cz], p3 = [cx-r,cy+r*2,cz];
+      pushTri(o, p0, p1, p2, col, [0,0,1]); pushTri(o, p0, p2, p3, col, [0,0,1]);
+    }
+    return mesh(o);
+  })();
+  var goalW = 7.2, goalH = 2.4, goalZ = -pitchL/2;
+  var post = box(0.16, goalH, 0.16, M.goal), bar = box(goalW, 0.16, 0.16, M.goal);
+
+  var bodyMesh = box(0.62, 0.95, 0.34, M.home, M.home), headMesh = sphere(0.17, 5, 7, M.skin),
+      hairMesh = sphere(0.175, 4, 7, M.hair), legMesh = box(0.17, 0.72, 0.2, M.homeShorts),
+      sockMesh = box(0.16, 0.3, 0.18, [0.9,0.93,0.95]),
+      bootMesh = box(0.18, 0.1, 0.3, [0.06,0.09,0.12]),
+      armMesh = box(0.14, 0.6, 0.14, M.skin);
+  var ballMesh = sphere(0.22, 6, 8, M.ball);
+  var shadowMesh = disc(0.55, 10, M.shadow);
+
+  /* ---------- camera + state ---------- */
+  var player = { x: 0, z: 6, yaw: Math.PI, vx: 0, vz: 0 };
+  var camPos = [0, 6.6, 15.4], camAt = [0, 1.0, 5.2];
+  var joy = { active: false, dx: 0, dy: 0, id: null };
+
+  /* ---------- joystick ---------- */
+  var joyEl = document.getElementById('joy'), knob = joyEl.firstElementChild;
+  var jc = null;
+  function joyStart(e) {
+    var t = e.changedTouches ? e.changedTouches[0] : e;
+    joy.id = t.identifier !== undefined ? t.identifier : 'm';
+    var r = joyEl.getBoundingClientRect();
+    jc = { x: r.left + r.width/2, y: r.top + r.height/2, r: r.width/2 };
+    joy.active = true; joyMove(t);
+  }
+  function joyMove(e) {
+    if (!joy.active || !jc) return;
+    var t = e.changedTouches ? e.changedTouches[0] : e;
+    var dx = (t.clientX - jc.x) / jc.r, dy = (t.clientY - jc.y) / jc.r;
+    var l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    joy.dx = dx; joy.dy = dy;
+    knob.style.transform = 'translate(' + (dx*30) + 'px,' + (dy*30) + 'px)';
+  }
+  function joyEnd() { joy.active = false; joy.dx = joy.dy = 0; knob.style.transform = ''; jc = null; }
+  joyEl.addEventListener('touchstart', function (e) { e.preventDefault(); joyStart(e); }, { passive: false });
+  joyEl.addEventListener('touchmove', function (e) { e.preventDefault(); joyMove(e); }, { passive: false });
+  joyEl.addEventListener('touchend', function (e) { e.preventDefault(); joyEnd(); }, { passive: false });
+  joyEl.addEventListener('mousedown', function (e) { e.preventDefault(); joyStart(e); });
+  window.addEventListener('mousemove', function (e) { if (joy.active && joy.id === 'm') joyMove(e); });
+  window.addEventListener('mouseup', function () { if (joy.id === 'm') joyEnd(); });
+
+  /* ---------- resize ---------- */
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var w = Math.floor(cv.clientWidth * dpr), h = Math.floor(cv.clientHeight * dpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    gl.viewport(0, 0, cv.width, cv.height);
+  }
+  window.addEventListener('resize', resize);
+
+  /* ---------- draw helpers ---------- */
+  var proj = mat4(), view = mat4();
+  function draw(m, model, unlit, alpha) {
+    var mvp = mul(proj, mul(view, model));
+    gl.uniformMatrix4fv(uMVP, false, mvp);
+    gl.uniform1f(uUnlit, unlit ? 1 : 0);
+    gl.uniform1f(uAlpha, alpha === undefined ? 1 : alpha);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
+    gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 36, 0);
+    gl.enableVertexAttribArray(aNor); gl.vertexAttribPointer(aNor, 3, gl.FLOAT, false, 36, 12);
+    gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 3, gl.FLOAT, false, 36, 24);
+    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+  }
+
+  function drawPlayer(px, pz, yaw, phase, moving) {
+    var swing = moving ? Math.sin(phase) * 0.42 : 0;
+    var bob = moving ? Math.abs(Math.sin(phase)) * 0.05 : 0;
+    var y = 0.72 + bob;
+    draw(legMesh, trs(px - 0.16, 0.36, pz + swing*0.18, yaw, 1, 1, 1));
+    draw(legMesh, trs(px + 0.16, 0.36, pz - swing*0.18, yaw, 1, 1, 1));
+    draw(sockMesh, trs(px - 0.16, 0.16, pz + swing*0.18, yaw, 1, 1, 1));
+    draw(sockMesh, trs(px + 0.16, 0.16, pz - swing*0.18, yaw, 1, 1, 1));
+    draw(bootMesh, trs(px - 0.16, 0.05, pz + swing*0.22, yaw, 1, 1, 1));
+    draw(bootMesh, trs(px + 0.16, 0.05, pz - swing*0.22, yaw, 1, 1, 1));
+    draw(bodyMesh, trs(px, y, pz, yaw, 1, 1, 1));
+    draw(armMesh, trs(px - 0.36, y + 0.05, pz - swing*0.22, yaw, 1, 1, 1));
+    draw(armMesh, trs(px + 0.36, y + 0.05, pz + swing*0.22, yaw, 1, 1, 1));
+    draw(headMesh, trs(px, y + 0.66, pz, yaw, 1, 1, 1));
+    draw(hairMesh, trs(px, y + 0.70, pz, yaw, 1, 0.85, 1));
+  }
+
+  /* ---------- loop ---------- */
+  var last = 0, phase = 0, fpsAcc = 0, fpsN = 0, fpsT = 0;
+  var fpsEl = document.getElementById('fps');
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    resize();
+
+    // movement: joystick dx -> world x, dy -> world z (screen down = toward camera)
+    var speed = 6.2;
+    var mx = joy.dx, mz = joy.dy;
+    player.vx = mx * speed; player.vz = mz * speed;
+    player.x += player.vx * dt;
+    player.z += player.vz * dt;
+    player.x = Math.max(-pitchW/2 + 1, Math.min(pitchW/2 - 1, player.x));
+    player.z = Math.max(-pitchL/2 + 1.5, Math.min(pitchL/2 - 1, player.z));
+    var moving = Math.hypot(mx, mz) > 0.08;
+    if (moving) { phase += dt * 11; player.yaw = Math.atan2(mx, mz); }
+
+    // camera follows behind and above, looking slightly ahead of the player
+    var tx = player.x * 0.35, tz = player.z + 9.4, ty = 6.6;
+    camPos[0] += (tx - camPos[0]) * Math.min(1, dt * 3.2);
+    camPos[1] += (ty - camPos[1]) * Math.min(1, dt * 3.2);
+    camPos[2] += (tz - camPos[2]) * Math.min(1, dt * 3.2);
+    camAt[0] += (player.x * 0.7 - camAt[0]) * Math.min(1, dt * 4);
+    camAt[1] += (1.0 - camAt[1]) * Math.min(1, dt * 4);
+    camAt[2] += (player.z - 0.8 - camAt[2]) * Math.min(1, dt * 4);
+
+    proj = persp(44 * Math.PI/180, cv.width / cv.height, 0.4, 140);
+    view = lookAt(camPos, camAt, [0,1,0]);
+
+    gl.clearColor(0.055, 0.085, 0.135, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+
+    gl.disable(gl.DEPTH_TEST);
+    draw(skyMesh, ident(mat4()), true);
+    gl.enable(gl.DEPTH_TEST);
+
+    draw(pitchMesh, ident(mat4()), false);
+    for (var li = 0; li < lines.length; li++) draw(lines[li], ident(mat4()), true);
+
+    // far stand behind the goal
+    draw(standWall, trs(0, 2.6, -pitchL/2 - 6.6, 0, pitchW + 10, 5.2, 2.4));
+    draw(crowdMesh, ident(mat4()), true);
+    draw(standWall, trs(-pitchW/2 - 5.2, 2.4, 0, 0, 2.4, 4.8, pitchL + 12));
+    draw(standWall, trs(pitchW/2 + 5.2, 2.4, 0, 0, 2.4, 4.8, pitchL + 12));
+
+    // goal at the far end
+    draw(post, trs(-goalW/2, goalH/2, goalZ, 0, 1, 1, 1));
+    draw(post, trs(goalW/2, goalH/2, goalZ, 0, 1, 1, 1));
+    draw(bar, trs(0, goalH, goalZ, 0, 1, 1, 1));
+
+    // shadows first (they sit on the ground)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    draw(shadowMesh, trs(player.x, 0.02, player.z, 0, 1.15, 1, 1.5), true, 0.34);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+
+    drawPlayer(player.x, player.z, player.yaw, phase, moving);
+    draw(ballMesh, trs(player.x + 0.42, 0.22, player.z + 0.55, 0, 1, 1, 1));
+
+    // fps
+    fpsAcc += dt; fpsN++; fpsT += dt;
+    if (fpsT > 0.5) { fpsEl.textContent = Math.round(fpsN / fpsAcc) + ' fps'; fpsAcc = 0; fpsN = 0; fpsT = 0; }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (t) { last = t; requestAnimationFrame(frame); });
+  window.__fps = function () { return fpsEl.textContent; };
+  window.__player = player;
+})();
+
+</script>
+</body>
+</html>
