@@ -461,7 +461,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-11';
+  var BUILD = '2026-12-29-12';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -486,7 +486,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   }
 
   // same table as /workspace/football/app.js DIFF
-  var BLOCK_K = 0.35;   // defender block radius = BLOCK_K * DIFF3.blk (2D used 15*s -> 0.75 here)
+  var BLOCK_K = 0.31;   // defender block radius = BLOCK_K * DIFF3.blk (2D used 15*s -> 0.75 here)
   var DIFF3 = { easy: { keeper: 0.10, blk: 0.82, label: 'سهل' },
                 normal: { keeper: 0.50, blk: 1.00, label: 'عادي' },
                 hard: { keeper: 1.00, blk: 1.15, label: 'صعب' } };
@@ -698,6 +698,20 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     return { x: u * u * q.p0.x + 2 * u * f * q.p1.x + f * f * q.p2.x,
              y: u * u * q.p0.y + 2 * u * f * q.p1.y + f * f * q.p2.y,
              z: u * u * q.p0.z + 2 * u * f * q.p1.z + f * f * q.p2.z };
+  }
+
+  var TACKLE_R = 0.80;   // a defender this close to the ball has won it
+  function loseBall() {
+    if (M3.phase !== 'ready' && M3.phase !== 'aim') return;
+    aiming = false;
+    M3.res = { event: 'tackle' };
+    M3.phase = 'result'; M3.resT = 0;
+    M3.marks.push('m');
+    M3.rating = Math.max(4, M3.rating - 0.15);
+    var el = document.getElementById('res');
+    el.textContent = 'انقطع';
+    el.style.opacity = '1';
+    paintHud();
   }
 
   function resolveShot() {
@@ -1081,15 +1095,21 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 
     var oi, sway = Math.sin(now / 900), sway2 = Math.cos(now / 1300);
     var reacting = (M3.phase === 'shot' || M3.phase === 'result');
+    var presserIdx = -1, bestD = 99;
+    for (oi = 0; oi < opps.length; oi++) {
+      var bd = Math.hypot(M3.ball.x - opps[oi].x, M3.ball.z - opps[oi].z);
+      if (bd < bestD) { bestD = bd; presserIdx = oi; }
+    }
     for (oi = 0; oi < opps.length; oi++) {
       var od = opps[oi];
       if (od.bx === undefined) { od.bx = od.x; od.bz = od.z; }
       var dToP = Math.hypot(player.x - od.bx, player.z - od.bz);
       var closeAmt = clampN((8.0 - dToP) / 6.0, 0, 1);           // steps out hard when he gets near
-      var wantX = od.bx + clampN((M3.ball.x - od.bx) * 0.20, -0.85, 0.85)
-                + clampN((player.x - od.bx) * 0.55, -2.2, 2.2) * closeAmt;
+      // one designated presser always closes on the ball, so standing still costs him the chance
+      if (oi === presserIdx) closeAmt = Math.max(closeAmt, 0.75);
+      var wantX = od.bx + clampN((M3.ball.x - od.bx) * (0.20 + 0.85 * closeAmt), -2.6, 2.6);
       var wantZ = od.bz + (reacting ? -0.75 : 0) + Math.sin(now / 1100 + oi) * 0.18
-                + clampN((player.z - od.bz) * 0.42, -2.4, 2.4) * closeAmt;
+                + clampN((M3.ball.z - od.bz) * (0.15 + 0.75 * closeAmt), -2.8, 2.8);
       var mdx = wantX - od.x, mdz = wantZ - od.z, mdist = Math.hypot(mdx, mdz);
       var spd = 1.6 + 6.4 * closeAmt;                            // walks, then sprints at him
       var step = Math.min(mdist, spd * dt);
@@ -1097,8 +1117,25 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       var ox = od.x, oz = od.z;
       var oyaw = Math.atan2(player.x - ox, player.z - oz);
       draw(shadowMesh, trs(ox, 0.02, oz, 0, 1.0, 1, 1.3), true, 0.30);
+      if (M3.threat && M3.threat.i === oi && M3.threat.d < 3.0) {
+        var hot = clampN((3.0 - M3.threat.d) / 2.05, 0, 1);
+        gl.enable(gl.BLEND); gl.depthMask(false);
+        draw(shadowMesh, trs(ox, 0.03, oz, 0, 1.55, 1, 1.9), true, 0.22 + 0.35 * hot);
+        gl.depthMask(true); gl.disable(gl.BLEND);
+      }
       drawPlayer(ox, oz, oyaw, now / 520 + oi, true, 'away');
     }
+    // tackle: a defender who reaches the ball wins it, even if he is standing still
+    if (M3.phase === 'ready' || M3.phase === 'aim') {
+      var nearest = 99, ni = -1;
+      for (oi = 0; oi < opps.length; oi++) {
+        var dd = Math.hypot(M3.ball.x - opps[oi].x, M3.ball.z - opps[oi].z);
+        if (dd < nearest) { nearest = dd; ni = oi; }
+      }
+      M3.threat = { i: ni, d: nearest };
+      if (nearest < TACKLE_R) { loseBall(); }
+    } else M3.threat = null;
+
     var kpos = (M3.phase === 'shot' || M3.phase === 'result')
       ? keeperAt3(M3.phase === 'shot' ? M3.shotT : M3.shotDur)
       : { x: keeper.x + Math.sin(now / 700) * 0.35, h: 1.0, prog: 0 };
@@ -1243,30 +1280,37 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   window.__measure = function (n, mode) {
     n = n || 200;
-    var t = { goal: 0, save: 0, block: 0, over: 0, out: 0 }, keep = M3.chance;
+    var t = { goal: 0, save: 0, block: 0, over: 0, out: 0, tackle: 0 }, keep = M3.chance;
     for (var i = 0; i < n; i++) {
       resetBall();
-      if (mode === 'play' || mode === 'close') {
+      if (mode !== 'frame') {
+        M3.ball.x = rndN(-2.2, 2.2);
+        M3.ball.z = rndN(-11.0, -8.5);
+        M3.ball.y = 0.22;
+      }
+      if (mode === 'close' || mode === 'tackle') {
         for (var si = 0; si < 40; si++) {
           for (var dj = 0; dj < opps.length; dj++) {
             var od2 = opps[dj];
             var dP = Math.hypot(player.x - od2.bx, player.z - od2.bz);
             var cA = clampN((8.0 - dP) / 6.0, 0, 1);
-            var wX = od2.bx + clampN((M3.ball.x - od2.bx) * 0.20, -0.85, 0.85) + clampN((player.x - od2.bx) * 0.55, -2.2, 2.2) * cA;
-            var wZ = od2.bz + clampN((player.z - od2.bz) * 0.42, -2.4, 2.4) * cA;
+            var wX = od2.bx + clampN((M3.ball.x - od2.bx) * (0.20 + 0.85 * cA), -2.6, 2.6);
+            var wZ = od2.bz + clampN((M3.ball.z - od2.bz) * (0.15 + 0.75 * cA), -2.8, 2.8);
             var mdx2 = wX - od2.x, mdz2 = wZ - od2.z, mdist2 = Math.hypot(mdx2, mdz2);
             var spd2 = 1.6 + 6.4 * cA, st2 = Math.min(mdist2, spd2 * 0.05);
             if (mdist2 > 0.0001) { od2.x += mdx2 / mdist2 * st2; od2.z += mdz2 / mdist2 * st2; }
           }
         }
-      }
-      if (mode === 'play' || mode === 'close') {
-        M3.ball.x = rndN(-2.2, 2.2);
-        M3.ball.z = rndN(-11.0, -8.5);
-        M3.ball.y = 0.22;
+        if (mode === 'tackle') {
+          var tackled = false;
+          for (var tk = 0; tk < opps.length; tk++) {
+            if (Math.hypot(M3.ball.x - opps[tk].x, M3.ball.z - opps[tk].z) < TACKLE_R) tackled = true;
+          }
+          if (tackled) { t.tackle++; continue; }
+        }
       }
       var ax, ay;
-      if (mode === 'play') {
+      if (mode === 'play' || mode === 'close' || mode === 'tackle') {
         var kxp = (M3.keeper && M3.keeper.x) || 0;
         var sidep = kxp >= 0 ? -1 : 1;
         ax = sidep * rndN(halfGW * 0.30, halfGW * 0.92);
@@ -1285,12 +1329,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
         ay = rndN(0.45, GOALH * 0.92);
       }
       M3.aim = { x: ax, y: ay, z: goalZ };
+      M3.draw = [];
       resolveShot();
       var e = M3.res && M3.res.event;
       if (t[e] === undefined) t[e] = 0;
       t[e]++;
     }
-    M3.chance = keep; M3.phase = 'ready'; M3.aim = null; M3.res = null; resetBall();
+    M3.chance = keep; M3.phase = 'ready'; M3.aim = null; M3.res = null; M3.draw = []; resetBall();
     var pct = {};
     Object.keys(t).forEach(function (k) { pct[k] = Math.round(t[k] / n * 1000) / 10; });
     return JSON.stringify({ n: n, counts: t, pct: pct, skill: keeperSkillFor(diffSel), acc: accuracyPts() });
