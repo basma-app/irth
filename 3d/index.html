@@ -459,7 +459,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-07';
+  var BUILD = '2026-12-29-08';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -619,7 +619,22 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   function clampN(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function rndN(a, b) { return a + Math.random() * (b - a); }
 
+  // each chance is a different picture: keeper off his line, defenders reshaped, and occasionally
+  // a one-on-one or a free-kick look. Positions only, the outcome maths is untouched.
+  function varyChance() {
+    var r = Math.random();
+    M3.variant = r < 0.42 ? 'open' : (r < 0.66 ? 'one' : (r < 0.87 ? 'free' : 'tight'));
+    keeper.x = 0;
+    var amp = 0;
+    for (var i = 0; i < opps.length; i++) {
+      var o = opps[i];
+      if (o.bx === undefined) { o.bx = o.x; o.bz = o.z; }
+      o.x = o.bx + rndN(-amp, amp);
+      o.z = o.bz + rndN(-0.12, 0.12);
+    }
+  }
   function resetBall() {
+    if (M3.phase !== 'shot') varyChance();
     M3.ball.x = player.x + 0.35; M3.ball.y = 0.22; M3.ball.z = player.z - 0.55;
     M3.phase = 'ready'; M3.path = []; M3.aim = null; M3.res = null;
     M3.keeper.x0 = keeper.x; M3.keeper.x = keeper.x; M3.keeper.prog = 0;
@@ -977,8 +992,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     gl.depthMask(true);
 
     var oi, sway = Math.sin(now / 900), sway2 = Math.cos(now / 1300);
+    var reacting = (M3.phase === 'shot' || M3.phase === 'result');
     for (oi = 0; oi < opps.length; oi++) {
-      var ox = opps[oi].x + sway * 0.16 * (oi % 2 ? 1 : -1), oz = opps[oi].z + sway2 * 0.10;
+      var od = opps[oi];
+      if (od.bx === undefined) { od.bx = od.x; od.bz = od.z; }
+      var wantX = od.bx + clampN((M3.ball.x - od.bx) * 0.20, -0.85, 0.85);
+      var wantZ = od.bz + (reacting ? -0.55 : 0) + Math.sin(now / 1100 + oi) * 0.18;
+      od.x += (wantX - od.x) * Math.min(1, dt * 1.7);
+      od.z += (wantZ - od.z) * Math.min(1, dt * 1.3);
+      var ox = od.x, oz = od.z;
       var oyaw = Math.atan2(player.x - ox, player.z - oz);
       draw(shadowMesh, trs(ox, 0.02, oz, 0, 1.0, 1, 1.3), true, 0.30);
       drawPlayer(ox, oz, oyaw, now / 520 + oi, true, 'away');
@@ -1094,7 +1116,10 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     }
     function applyFormation() {
       var f = FORMATION[fsel] || FORMATION['433'], i;
-      for (i = 0; i < opps.length && i < f.length; i++) { opps[i].x = f[i].x; opps[i].z = f[i].z + STYLE[psel] * 2.2; }
+      for (i = 0; i < opps.length && i < f.length; i++) {
+        opps[i].x = f[i].x; opps[i].z = f[i].z + STYLE[psel] * 2.2;
+        opps[i].bx = opps[i].x; opps[i].bz = opps[i].z;
+      }
     }
     pick('f', document.getElementById('fchips'));
     pick('p', document.getElementById('pchips'));
