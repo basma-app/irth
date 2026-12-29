@@ -2379,6 +2379,7 @@ window.Scene = (function () {
     M.shownMin++;
     var el = $('mMin');
     if (el) el.textContent = toAr(M.shownMin) + "'";
+    try { applyEventsUpTo(M.shownMin); } catch (e) {}
   }
 
   function startMatchClock() {
@@ -2432,6 +2433,9 @@ window.Scene = (function () {
       }
     }, 80);
   }
+
+  // debug hook: read the live match state (events, score, clock) from the console or a harness
+  try { window.__match = function () { return G.M; }; } catch (e) {}
 
   function startMatch() {
     try { Scene.setCamScale(G.s.cam === 'near' ? 1.14 : 1); } catch (e) {}
@@ -2520,13 +2524,13 @@ window.Scene = (function () {
 
   function toAr(n) { return String(n); }
 
-  function nextScenario() {
+  // goals elsewhere in the match land as the clock reaches their minute, not at the next chance,
+  // so the scoreboard moves while you are still on the ball
+  function applyEventsUpTo(minute) {
     var M = G.M;
-    if (M.idx >= M.scs.length) { if (M.train) { finishTraining(); return; } finishMatch(); return; }
-    var sc = M.scs[M.idx];
-    M.minute = sc.minute;
-    // apply background goals up to this minute
-    while (M.evIdx < M.events.length && M.events[M.evIdx].min <= sc.minute) {
+    if (!M || !M.events) return 0;
+    var fired = 0;
+    while (M.evIdx < M.events.length && M.events[M.evIdx].min <= minute) {
       if (M.events[M.evIdx].side === 'mate') {
         M.mateGoals++;
         flashScore();
@@ -2539,7 +2543,19 @@ window.Scene = (function () {
         try { Scene.sfx.ooh(); } catch (e) {}
       }
       M.evIdx++;
+      fired++;
     }
+    if (fired) updateHud();
+    return fired;
+  }
+
+  function nextScenario() {
+    var M = G.M;
+    if (M.idx >= M.scs.length) { if (M.train) { finishTraining(); return; } finishMatch(); return; }
+    var sc = M.scs[M.idx];
+    M.minute = sc.minute;
+    // apply background goals up to this minute
+    applyEventsUpTo(sc.minute);
     updateHud();
     var me = M.myGoals + M.mateGoals;
     if (G.s.matchMode === 'flow') {
