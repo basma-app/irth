@@ -91,6 +91,9 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 .ftdots i{width:9px;height:9px;border-radius:50%;background:#2a3b4a;display:block}
 .ftdots i.g{background:#8df0b8}
 .ftdots i.m{background:#ff8d7a}
+.sstrip{display:flex;gap:7px;margin:0 0 10px}
+.sstrip span{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:6px 3px;text-align:center;font-size:9.5px;color:#9fb2c0;font-weight:800}
+.sstrip b{display:block;font-size:13.5px;color:#eef4f8;margin-bottom:1px;direction:ltr}
 #ft{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;
   background:radial-gradient(120% 80% at 50% 0%,rgba(12,40,26,.9),rgba(4,10,8,.97));z-index:22}
 #ft.hide{display:none}
@@ -125,6 +128,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       <span class="prate" id="prate">6.0</span>
     </div>
     <div class="pbars" id="pbars"></div>
+    <div class="sstrip" id="pseasonstrip"></div>
     <div class="psub" id="pbuild" style="opacity:.45;font-size:9.5px;margin:0 0 10px"></div>
     <div class="prow"><span class="plabel">الخطة</span>
       <span class="chips" id="fchips">
@@ -503,7 +507,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
   // career ladder: one opponent per season match, strength rises with the fixture
-  var BUILD = '2026-12-29-17';
+  var BUILD = '2026-12-29-18';
   var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
   var ATTR_KEYS = [['sho', 'تسديد'], ['vis', 'رؤية'], ['fit', 'لياقة']];
   function baseAttrs() { return { sho: 6.0, vis: 6.0, fit: 6.0 }; }
@@ -915,6 +919,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
         return '<div class="pbar"><span>' + k[1] + '</span><i><em style="width:' +
           Math.round(v / 10 * 100) + '%"></em></i><b>' + v.toFixed(1) + '</b></div>';
       }).join('');
+    }
+    var strip = document.getElementById('pseasonstrip');
+    if (strip) {
+      var pts = SEASON.w * 3 + SEASON.d, ms = SEASON.w + SEASON.d + SEASON.l, ahead = 0;
+      for (var ri = 0; ri < 7; ri++) { if (Math.round(ms * (2.3 - 0.22 * ri)) > pts) ahead++; }
+      strip.innerHTML = '<span><b>' + pts + '</b>نقاط</span>' +
+        '<span><b>' + (ahead + 1) + '/8</b>المركز</span>' +
+        '<span><b>' + SEASON.w + '-' + SEASON.d + '-' + SEASON.l + '</b>السجل</span>' +
+        '<span><b>' + Math.min(SEASON.match, 8) + '/8</b>المباراة</span>';
     }
     if (el) el.textContent = 'الموسم الأول · المباراة ' + SEASON.match + ' · ضد ' + opp.name + ' · ١٠ فرص';
     var ae = document.getElementById('pattrs');
