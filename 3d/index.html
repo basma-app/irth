@@ -652,7 +652,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     document.getElementById('ftscore').textContent = M3.score + ' - ' + M3.conceded;
     document.getElementById('ftgoals').textContent = M3.score;
     document.getElementById('ftrating').textContent = M3.rating.toFixed(1);
-    document.getElementById('ftrec').textContent = SEASON.w + ' / ' + SEASON.d + ' / ' + SEASON.l;
+    document.getElementById('ftrec').textContent = SEASON.w + ' فوز · ' + SEASON.d + ' تعادل · ' + SEASON.l + ' خسارة';
     document.getElementById('ft').classList.remove('hide');
     M3.phase = 'fulltime';
   }
