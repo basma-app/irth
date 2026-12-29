@@ -1547,6 +1547,7 @@ window.Scene = (function () {
     // a new chance opens on a tight shot that eases out, so the change of scene reads as a cut
     S.cam.z = S.camBase.z * 1.17;
     S.cutIn = 0.55;
+    S.arriveT = 0.42;
     var b = toPx(sc.ball);
     S.start = { x: b.x, y: b.y };
     S.ballR = L.ballR * (sc.ballScale || 1);
@@ -1785,6 +1786,7 @@ window.Scene = (function () {
       S.start.y = clamp(S.start.y + S.joy.dy * sp * dt * (S.phase === 'loose' ? 0.72 : 0.42), H * 0.56, H * 0.90);
       if (S.hintT < 6) S.hintT = 6;
     }
+    if (typeof S.arriveT === 'number' && S.arriveT > 0) S.arriveT = Math.max(0, S.arriveT - dt);
     if (typeof S.cutIn === 'number' && S.cutIn > 0) {
       S.cutIn = Math.max(0, S.cutIn - dt);
     } else if (S.cam && S.camBase && !(S.phase === 'draw' || S.phase === 'loose')) {
@@ -1950,6 +1952,12 @@ window.Scene = (function () {
     } else if (S.phase === 'draw' || S.phase === 'drawing') {
       bp = { x: S.start.x, y: S.start.y };
       br = S.ballR;
+      // the ball arrives at your feet instead of appearing there: a short pass into the chance
+      if (S.arriveT > 0) {
+        var ak = S.arriveT / 0.42;
+        bp = { x: S.start.x + 84 * ak, y: S.start.y - 46 * ak };
+        br = S.ballR * (0.82 + 0.18 * (1 - ak));
+      }
     } else {
       var s = Math.min(S.travelled, S.outcome.s);
       bp = pointAt(S.path, s);
