@@ -2245,33 +2245,44 @@ window.Scene = (function () {
   }
 
   /* ---------------- match ---------------- */
-  var possessIv = null, clockIv = null;
+  var possessIv = null, clockIv = null, matchClockIv = null;
 
   function stopTimers() {
     if (possessIv) { clearInterval(possessIv); possessIv = null; }
     if (clockIv) { clearInterval(clockIv); clockIv = null; }
   }
 
+  // the match clock runs on its own, minute by minute, for the whole match; a chance
+  // only nudges it forward if the chance is scheduled later than the clock has reached
+  function matchClockTick() {
+    var M = G.M;
+    if (!M || M.over) { stopMatchClock(); return; }
+    if (typeof M.shownMin !== 'number') M.shownMin = 0;
+    if (M.shownMin >= 90) return;
+    M.shownMin++;
+    var el = $('mMin');
+    if (el) el.textContent = toAr(M.shownMin) + "'";
+  }
+
+  function startMatchClock() {
+    stopMatchClock();
+    matchClockIv = setInterval(matchClockTick, 2200);
+  }
+
+  function stopMatchClock() {
+    if (matchClockIv) { clearInterval(matchClockIv); matchClockIv = null; }
+  }
+
   function tickMinute(to) {
     var el = $('mMin');
     if (!el) return;
     var M = G.M;
-    var from = M && typeof M.shownMin === 'number' ? M.shownMin : Math.max(0, to - 6);
-    if (from > to) from = Math.max(0, to - 6);
-    if (clockIv) { clearInterval(clockIv); clockIv = null; }
-    var gap = Math.max(1, to - from);
-    // the clock ticks minute by minute instead of jumping, so it reads like a running match
-    var per = Math.max(260, Math.min(820, 3400 / gap));
-    var cur = from;
-    el.textContent = toAr(cur) + "'";
-    clockIv = setInterval(function () {
-      if (!G.M || G.M !== M) { clearInterval(clockIv); clockIv = null; return; }
-      cur = Math.min(to, cur + 1);
-      el.textContent = toAr(cur) + "'";
-      if (M) M.shownMin = cur;
-      if (cur >= to) { clearInterval(clockIv); clockIv = null; }
-    }, per);
-    if (M) M.shownMin = to;
+    if (!M) { el.textContent = toAr(to) + "'"; return; }
+    if (typeof M.shownMin !== 'number') M.shownMin = 0;
+    if (to > M.shownMin) {
+      M.shownMin = to;
+      el.textContent = toAr(to) + "'";
+    }
   }
 
   function startPossessionTimer() {
@@ -2337,8 +2348,9 @@ window.Scene = (function () {
       opp: opp, me: me, scs: scs, idx: 0,
       myGoals: 0, mateGoals: 0, oppGoals: 0,
       events: events, evIdx: 0,
-      rating: 6.0, log: [], minute: 0
+      rating: 6.0, log: [], minute: 0, shownMin: 0
     };
+    startMatchClock();
     show('s-match');
     Scene.resize();
     Scene.sfx.crowdOn();
@@ -2349,7 +2361,7 @@ window.Scene = (function () {
     var M = G.M;
     var myTotal = M.myGoals + M.mateGoals;
     $('mScore').textContent = toAr(myTotal) + ' - ' + toAr(M.oppGoals);
-    $('mMin').textContent = toAr(M.minute) + "'";
+    $('mMin').textContent = toAr(typeof M.shownMin === 'number' ? M.shownMin : M.minute) + "'";
     if ($('mTeamA')) $('mTeamA').textContent = M.me.name;
     if ($('mTeamB')) $('mTeamB').textContent = M.opp.name;
     $('mRating').textContent = n1(M.rating);
@@ -2657,6 +2669,7 @@ window.Scene = (function () {
   function finishMatch() {
     var M = G.M, s = G.s;
     stopTimers();
+    stopMatchClock();
     try { Scene.sfx.longWhistle(); Scene.sfx.crowdOff(); } catch (e) {}
     if (M && M.train) { finishTraining(); return; }
     if (M && M.nation) { finishNation(); return; }
