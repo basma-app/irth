@@ -480,7 +480,16 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   var diffSel = 'normal';
   var BASE_SKILL = 0.5;   // the chance's keeperSkill before difficulty, as in the 2D scenes
   // app.js:288 toScene(), accuracy term dropped until the career model exists (accuracy = 1 there)
-  function keeperSkillFor(d) { return clampN(BASE_SKILL * (0.7 + 0.6 * DIFF3[d].keeper), 0.1, 0.95); }
+  // the 2D toScene() pattern: keeperSkill = clamp(base*(0.7+0.6*keeper) - 0.05*(accuracy-1), 0.1, 0.95)
+  // accuracy 1 is the baseline, so a fresh save (تسديد 6.0) plays exactly as before.
+  function accuracyPts() {
+    var sho = 6;
+    try { if (SEASON && SEASON.attrs && SEASON.attrs.sho) sho = SEASON.attrs.sho; } catch (e) {}
+    return Math.max(0, Math.min(4, sho - 6));
+  }
+  function keeperSkillFor(d) {
+    return clampN(BASE_SKILL * (0.7 + 0.6 * DIFF3[d].keeper) - 0.05 * accuracyPts(), 0.1, 0.95);
+  }
   var opps = [
     { x: -4.2, z: -9.5, yaw: Math.PI },
     { x: 1.6, z: -11.0, yaw: Math.PI },
@@ -1025,6 +1034,51 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   window.__m3 = M3;
   window.__aim3 = function (x, h) { M3.phase = 'aim'; M3.aim = { x: x, y: h, z: goalZ }; resolveShot(); };
   window.__aimScreen = function (sx, sy) { var a = aimFromScreen(sx, sy); return a ? JSON.stringify(a) : 'null'; };
+  window.__setAttrs = function (sho) {
+    if (!SEASON.attrs) SEASON.attrs = baseAttrs();
+    SEASON.attrs.sho = sho;
+    return keeperSkillFor(diffSel);
+  };
+  window.__measure = function (n, mode) {
+    n = n || 200;
+    var t = { goal: 0, save: 0, block: 0, over: 0, out: 0 }, keep = M3.chance;
+    for (var i = 0; i < n; i++) {
+      resetBall();
+      if (mode === 'play') {
+        M3.ball.x = rndN(-2.2, 2.2);
+        M3.ball.z = rndN(-11.0, -8.5);
+        M3.ball.y = 0.22;
+      }
+      var ax, ay;
+      if (mode === 'play') {
+        var kxp = (M3.keeper && M3.keeper.x) || 0;
+        var sidep = kxp >= 0 ? -1 : 1;
+        ax = sidep * rndN(halfGW * 0.30, halfGW * 0.92);
+        ay = rndN(0.45, GOALH * 0.85);
+      } else if (mode === 'away') {
+        var kx = (M3.keeper && M3.keeper.x) || 0;
+        var side = kx >= 0 ? -1 : 1;
+        ax = side * rndN(halfGW * 0.35, halfGW * 0.92);
+        ay = rndN(0.45, GOALH * 0.85);
+      } else if (mode === 'sides') {
+        var sgn = Math.random() < 0.5 ? -1 : 1;
+        ax = sgn * rndN(halfGW * 0.50, halfGW * 0.95);
+        ay = rndN(0.50, GOALH * 0.72);
+      } else {
+        ax = rndN(-GOALW * 0.42, GOALW * 0.42);
+        ay = rndN(0.45, GOALH * 0.92);
+      }
+      M3.aim = { x: ax, y: ay, z: goalZ };
+      resolveShot();
+      var e = M3.res && M3.res.event;
+      if (t[e] === undefined) t[e] = 0;
+      t[e]++;
+    }
+    M3.chance = keep; M3.phase = 'ready'; M3.aim = null; M3.res = null; resetBall();
+    var pct = {};
+    Object.keys(t).forEach(function (k) { pct[k] = Math.round(t[k] / n * 1000) / 10; });
+    return JSON.stringify({ n: n, counts: t, pct: pct, skill: keeperSkillFor(diffSel), acc: accuracyPts() });
+  };
   window.__state3 = function () { return JSON.stringify({ phase: M3.phase, res: M3.res && M3.res.event, score: M3.score, chance: M3.chance, ball: M3.ball, kx: M3.keeper.x, hud: document.getElementById('min').textContent }); };
   window.__player = player;
 })();
