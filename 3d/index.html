@@ -79,6 +79,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
         <button class="chip" data-f="442">4-4-2</button>
       </span>
     </div>
+    <div class="prow"><span class="plabel">الصعوبة</span>
+      <span class="chips" id="dchips">
+        <button class="chip" data-d="easy">سهل</button>
+        <button class="chip on" data-d="normal">عادي</button>
+        <button class="chip" data-d="hard">صعب</button>
+      </span>
+    </div>
     <div class="prow"><span class="plabel">الأسلوب</span>
       <span class="chips" id="pchips">
         <button class="chip" data-p="att">هجومي</button>
@@ -404,6 +411,14 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     '442':  [ {x:-5.0,z:-10.2},{x:-1.6,z:-10.2},{x:1.8,z:-10.2},{x:5.2,z:-10.2} ]
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
+  // same table as /workspace/football/app.js DIFF
+  var DIFF3 = { easy: { keeper: 0.10, blk: 0.82, label: 'سهل' },
+                normal: { keeper: 0.50, blk: 1.00, label: 'عادي' },
+                hard: { keeper: 1.00, blk: 1.15, label: 'صعب' } };
+  var diffSel = 'normal';
+  var BASE_SKILL = 0.5;   // the chance's keeperSkill before difficulty, as in the 2D scenes
+  // app.js:288 toScene(), accuracy term dropped until the career model exists (accuracy = 1 there)
+  function keeperSkillFor(d) { return clampN(BASE_SKILL * (0.7 + 0.6 * DIFF3[d].keeper), 0.1, 0.95); }
   var opps = [
     { x: -4.2, z: -9.5, yaw: Math.PI },
     { x: 1.6, z: -11.0, yaw: Math.PI },
@@ -545,7 +560,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       if (pz < goalZ + 0.3) break;
       for (var j = 0; j < opps.length; j++) {
         var o = opps[j];
-        if (Math.hypot(px - o.x, pz - o.z) < 0.75 && py < 1.7) { first = { event: 'block', s: f * total }; break; }
+        if (Math.hypot(px - o.x, pz - o.z) < 0.75 * DIFF3[diffSel].blk && py < 1.7) { first = { event: 'block', s: f * total }; break; }
       }
       if (first) break;
     }
@@ -558,6 +573,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     }
 
     // keeper: reads late, guesses a side, only roughly (FROZEN)
+    M3.keeper.skill = keeperSkillFor(diffSel);
     var skill = M3.keeper.skill;
     var side = (first.x >= 0) ? 1 : -1;
     var guessRight = Math.random() < (0.40 + 0.42 * skill);
@@ -826,6 +842,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
           Array.prototype.forEach.call(el.querySelectorAll('.chip'), function (x) { x.classList.remove('on'); });
           b.classList.add('on');
           if (el.id === 'fchips') { fsel = b.getAttribute('data-f'); applyFormation(); }
+          else if (el.id === 'dchips') { diffSel = b.getAttribute('data-d'); }
           else psel = b.getAttribute('data-p');
         };
       });
@@ -836,6 +853,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     }
     pick('f', document.getElementById('fchips'));
     pick('p', document.getElementById('pchips'));
+    pick('d', document.getElementById('dchips'));
     document.getElementById('go').onclick = function () {
       preEl.classList.add('hide');
       resetBall(); paintHud();
