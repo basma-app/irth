@@ -80,7 +80,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
 <div id="pre">
   <div class="pcard">
     <div class="ptitle">إرث<span>3D</span></div>
-    <div class="psub">الموسم الأول · مباراة ودية · ١٠ فرص</div>
+    <div class="psub" id="pmatch">الموسم الأول · المباراة 1 · ١٠ فرص</div>
     <div class="psub" id="pseason"></div>
     <div class="prow"><span class="plabel">الخطة</span>
       <span class="chips" id="fchips">
@@ -108,7 +108,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   </div>
 </div>
 <div class="hud">
-  <div class="teams"><span class="t home">إرث</span><span id="score">0 - 0</span><span class="t away">الخصم</span></div>
+  <div class="teams"><span class="t home">إرث</span><span id="score">0 - 0</span><span class="t away" id="oppname">الخصم</span></div>
   <div class="sub"><span id="min">1'</span><span class="dot">·</span><span id="chance">فرصة 1 من 10</span></div>
 </div>
 <div id="card">
@@ -448,6 +448,15 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     '442':  [ {x:-5.0,z:-10.2},{x:-1.6,z:-10.2},{x:1.8,z:-10.2},{x:5.2,z:-10.2} ]
   };
   var STYLE = { att: 1.0, bal: 0.0, def: -1.0 };
+  // career ladder: one opponent per season match, strength rises with the fixture
+  var OPP = ['النسور', 'الصقور', 'الفهود', 'الموج', 'الشعلة', 'الحصن', 'العاصفة', 'النجوم'];
+  function oppFor(matchNo) {
+    var i = Math.max(0, (matchNo - 1)) % OPP.length;
+    var strength = i / (OPP.length - 1);              // 0 .. 1
+    var diff = strength < 0.34 ? 'easy' : (strength < 0.67 ? 'normal' : 'hard');
+    return { name: OPP[i], strength: strength, diff: diff };
+  }
+
   // same table as /workspace/football/app.js DIFF
   var DIFF3 = { easy: { keeper: 0.10, blk: 0.82, label: 'سهل' },
                 normal: { keeper: 0.50, blk: 1.00, label: 'عادي' },
@@ -578,6 +587,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     M3.ball.x = player.x + 0.35; M3.ball.y = 0.22; M3.ball.z = player.z - 0.55;
     M3.phase = 'ready'; M3.path = []; M3.aim = null; M3.res = null;
     M3.keeper.x0 = keeper.x; M3.keeper.x = keeper.x; M3.keeper.prog = 0;
+    M3.keeper.rRoll = 0; M3.keeper.rLift = 0; M3.keeper.rx = keeper.x;
   }
   function ballSpeed(total) { return total / (0.36 + total / 2500); }  // same as 2D
 
@@ -668,7 +678,8 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     SEASON.rtSum = (SEASON.rtSum || 0) + M3.rating; SEASON.rtN = (SEASON.rtN || 0) + 1;
     if (won) SEASON.w++; else if (drew) SEASON.d++; else SEASON.l++;
     saveSeason();
-    document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1);
+    document.getElementById('ftline').textContent = (won ? 'فوز' : (drew ? 'تعادل' : 'خسارة')) + ' · المباراة ' + (SEASON.match - 1) +
+      ' · القادم: ' + oppFor(SEASON.match).name;
     document.getElementById('ftscore').textContent = M3.score + ' - ' + M3.conceded;
     document.getElementById('ftgoals').textContent = M3.score;
     document.getElementById('ftrating').textContent = M3.rating.toFixed(1);
@@ -680,6 +691,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     document.getElementById('ft').classList.add('hide');
     M3.chance = 1; M3.minute = 1; M3.score = 0; M3.conceded = 0; M3.marks = [];
     M3.rating = SEASON.rtN ? Math.max(5.2, Math.min(8.2, SEASON.rtSum / SEASON.rtN)) : 6.0;
+    diffSel = oppFor(SEASON.match).diff; setDiffChip(diffSel); paintCareer();
     resetBall(); paintHud();
   }
 
@@ -689,6 +701,19 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     M3.chance = M3.chance + 1;
     M3.minute = Math.min(90, M3.minute + 9);
     resetBall(); paintHud();
+  }
+  function setDiffChip(d) {
+    var el = document.getElementById('dchips');
+    if (!el) return;
+    Array.prototype.forEach.call(el.querySelectorAll('.chip'), function (x) {
+      x.classList.toggle('on', x.getAttribute('data-d') === d);
+    });
+  }
+  function paintCareer() {
+    var opp = oppFor(SEASON.match), el = document.getElementById('pmatch');
+    if (el) el.textContent = 'الموسم الأول · المباراة ' + SEASON.match + ' · ضد ' + opp.name + ' · ١٠ فرص';
+    var oe = document.getElementById('oppname');
+    if (oe) oe.textContent = opp.name;
   }
   function paintSeason() {
     var el = document.getElementById('pseason');
@@ -819,12 +844,13 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     if (moving) { phase += dt * 11; player.yaw = Math.atan2(mx, mz); }
 
     // camera follows behind and above, looking slightly ahead of the player
-    var tx = player.x * 0.35, tz = player.z + 10.6, ty = 5.9;
+    var shotLift = (M3.phase === 'shot' || M3.phase === 'result') ? 0.85 : 0;
+    var tx = player.x * 0.35, tz = player.z + 10.6, ty = 5.9 + shotLift;
     camPos[0] += (tx - camPos[0]) * Math.min(1, dt * 3.2);
     camPos[1] += (ty - camPos[1]) * Math.min(1, dt * 3.2);
     camPos[2] += (tz - camPos[2]) * Math.min(1, dt * 3.2);
     camAt[0] += (player.x * 0.7 - camAt[0]) * Math.min(1, dt * 4);
-    camAt[1] += (1.1 - camAt[1]) * Math.min(1, dt * 4);
+    camAt[1] += ((1.1 - shotLift * 0.16) - camAt[1]) * Math.min(1, dt * 4);
     camAt[2] += (player.z - 3.6 - camAt[2]) * Math.min(1, dt * 4);
 
     proj = persp(44 * Math.PI/180, cv.width / cv.height, 0.4, 140);
@@ -875,7 +901,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       : { x: keeper.x + Math.sin(now / 700) * 0.35, h: 1.0, prog: 0 };
     draw(shadowMesh, trs(kpos.x, 0.02, keeper.z, 0, 1.0, 1, 1.3), true, 0.30);
     var diving = (M3.phase === 'shot' || M3.phase === 'result');
-    var kRoll = 0, kLift = 0;
+    var kRoll = 0, kLift = 0, kx = kpos.x;
     if (diving) {
       var kdir = kpos.x - M3.keeper.x0;
       var kprog = clampN(kpos.prog || 0, 0, 1);
@@ -883,8 +909,19 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       var kHigh = clampN(((M3.keeper.targetH || 1.0) - 1.0) / 1.4, 0, 1);
       kRoll = -kside * (0.10 + 1.05 * kprog);
       kLift = 0.04 + (0.12 + 0.34 * kHigh) * kprog;
+      M3.keeper.rRoll = kRoll; M3.keeper.rLift = kLift; M3.keeper.rx = kpos.x;
+    } else if (M3.keeper.rRoll) {
+      // get back up: pose decays and he walks back to his line
+      var dec = Math.min(1, dt * 2.6);
+      M3.keeper.rRoll += (0 - M3.keeper.rRoll) * dec;
+      M3.keeper.rLift += (0 - M3.keeper.rLift) * dec;
+      M3.keeper.rx += (keeper.x - M3.keeper.rx) * Math.min(1, dt * 2.2);
+      if (Math.abs(M3.keeper.rRoll) < 0.02 && Math.abs(M3.keeper.rx - keeper.x) < 0.05) {
+        M3.keeper.rRoll = 0; M3.keeper.rLift = 0; M3.keeper.rx = keeper.x;
+      }
+      kRoll = M3.keeper.rRoll; kLift = M3.keeper.rLift; kx = M3.keeper.rx;
     }
-    drawPlayer(kpos.x, keeper.z, keeper.yaw, now / 600, true, 'keep', kRoll, kLift);
+    drawPlayer(kx, keeper.z, keeper.yaw, now / 600, true, 'keep', kRoll, kLift);
     drawPlayer(player.x, player.z, player.yaw, phase, moving);
     gl.disable(gl.BLEND);
     if (M3.phase === 'ready' || M3.phase === 'aim') {
@@ -917,6 +954,9 @@ html,body{height:100%;background:#06100c;overflow:hidden;
   paintHud();
   window.__fps = function () { return fpsEl.textContent; };
   paintSeason();
+  paintCareer();
+  diffSel = oppFor(SEASON.match).diff;
+  setDiffChip(diffSel);
   if (SEASON.rtN) M3.rating = Math.max(5.2, Math.min(8.2, SEASON.rtSum / SEASON.rtN));
   var demoMode = /[?&]demo/.test(location.search);
   var preEl = document.getElementById('pre');
