@@ -1661,7 +1661,7 @@ window.Scene = (function () {
       }
     } else if (S.phase === 'loose') {
       S.looseT += dt;
-      if (S.looseBall && dist(S.start, S.looseBall) < 34 * scaleAt(S.start.y)) {
+      if (S.looseBall && dist(S.start, S.looseBall) < 48 * scaleAt(S.start.y)) {
         S.start = { x: S.looseBall.x, y: S.looseBall.y };
         S.looseBall = null;
         S.phase = 'draw';
