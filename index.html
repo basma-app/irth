@@ -1953,10 +1953,17 @@ window.Scene = (function () {
       tickMinute(sc.minute);
       var pc = $('mPoss');
       if (pc) pc.textContent = 'فرصة ' + toAr(M.idx + 1) + ' من ' + toAr(M.scs.length);
-      if (M.idx === 6 && !M.half) {
+      if (M.idx === 5 && !M.half) {
         M.half = true;
-        banner('نهاية الشوط الأول', '#ffd479');
         try { Scene.sfx.whistle(); } catch (e) {}
+        showIntro('نهاية الشوط الأول', 'النتيجة ' + toAr(me) + ' - ' + toAr(M.oppGoals) +
+          ' · فرصك ' + toAr(M.myGoals) + ' هدف من ' + toAr(M.log.length), '#ffd479', function () {
+          $('mObj').textContent = sc.hint;
+          comm(commFor(sc));
+          Scene.start(toScene(sc), onScenarioDone);
+          startPossessionTimer();
+        });
+        return;
       }
       $('mObj').textContent = sc.hint;
       comm(commFor(sc));
@@ -2269,8 +2276,16 @@ window.Scene = (function () {
       toAr(wageIn + goalIn + motmIn - livingOut) + ' ألف</b>';
     list.appendChild(d1);
     $('resPts').textContent = '+' + toAr(pts);
+    var chances = M.log.length;
+    var saves = 0, misses = 0;
+    M.log.forEach(function (x) {
+      if (x.text.indexOf('تصد') >= 0) saves++;
+      else if (x.text.indexOf('بره') >= 0 || x.text.indexOf('فوق') >= 0 || x.text.indexOf('ضاع') >= 0 || x.text.indexOf('اتقطع') >= 0) misses++;
+    });
     showIntro('نهاية الماتش', (myScore > oppScore ? 'كسبت ' : myScore === oppScore ? 'تعادل ' : 'خسرت ') +
-      toAr(myScore) + ' - ' + toAr(oppScore), myScore > oppScore ? '#8df0b8' : (myScore === oppScore ? '#ffd479' : '#ff8d7a'),
+      toAr(myScore) + ' - ' + toAr(oppScore) + ' · فرصك ' + toAr(chances) + ' · أهدافك ' + toAr(M.myGoals) +
+      ' · تصديات ' + toAr(saves) + ' · ضايع ' + toAr(misses),
+      myScore > oppScore ? '#8df0b8' : (myScore === oppScore ? '#ffd479' : '#ff8d7a'),
       function () { show('s-result'); });
   }
 
