@@ -87,14 +87,18 @@ input:focus{outline:none;border-color:#2fbf71}
 /* ---------- match ---------- */
 #s-match{padding:0;overflow:hidden;background:#08110d}
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;
-  display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
-.hudbox{background:rgba(8,16,20,.72);border:1px solid rgba(255,255,255,.09);border-radius:14px;
-  padding:7px 11px;backdrop-filter:blur(8px);font-size:13px;font-weight:800;line-height:1.35}
-.hudbox .sub{font-size:10.5px;color:#9fb3c2;font-weight:600}
-.scorebig{font-size:17px;letter-spacing:1px}
-.ratingbox{text-align:center;min-width:62px}
-.ratingbox b{font-size:19px;color:#f3c14b}
+.hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;
+  display:flex;justify-content:flex-start;align-items:flex-start;pointer-events:none;direction:ltr}
+.hudbox{background:rgba(6,14,18,.66);border:1px solid rgba(255,255,255,.08);border-radius:10px;
+  padding:4px 8px;backdrop-filter:blur(6px);font-size:11px;font-weight:800;line-height:1.25}
+.hudbox .sub{font-size:9px;color:#93a7b6;font-weight:600}
+.scorebig{font-size:15px;letter-spacing:1px}
+.ratingbox{position:fixed;right:0;top:37%;transform:translateY(-50%);min-width:0;width:50px;
+  text-align:center;padding:9px 5px;border-radius:12px 0 0 12px;border-right:0;
+  background:linear-gradient(180deg,rgba(9,20,17,.88),rgba(5,12,11,.94));
+  border:1px solid rgba(141,240,184,.20);border-right:0}
+.ratingbox b{font-size:19px;color:#f3c14b;display:block;line-height:1.1}
+.ratingbox .sub{font-size:8.5px;letter-spacing:.3px;margin-top:2px}
 .objective{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);
   text-align:center;pointer-events:none}
 .objective .line{display:inline-block;background:rgba(8,16,20,.78);border:1px solid rgba(255,255,255,.1);
@@ -380,10 +384,11 @@ input:focus{outline:none;border-color:#2fbf71}
     #mCut{position:fixed;inset:0;background:#04090b;opacity:0;pointer-events:none;z-index:57}
     #mCut.on{animation:mcut .26s ease-out}
     @keyframes mcut{0%{opacity:.92}100%{opacity:0}}
-    .scoreboard{min-width:230px}
-    .sbrow{display:flex;align-items:center;gap:8px;justify-content:center}
-    .sbrow span{font-size:10px;font-weight:800;color:#9fb4c4;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .sbrow b{font-size:20px;font-weight:900;color:#eafff3;letter-spacing:.5px}
+    .scoreboard{min-width:0}
+    .sbrow{display:flex;align-items:center;gap:6px;justify-content:flex-start}
+    .sbrow span{font-size:8.5px;font-weight:800;color:#9fb4c4;max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .sbrow b{font-size:15px;font-weight:900;color:#eafff3;letter-spacing:.5px}
+    .scoreboard .sub{font-size:8.5px;margin-top:1px}
     #mGoal{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;align-items:center;justify-content:center;
       background:radial-gradient(circle at 50% 45%,rgba(10,40,24,.55),rgba(2,8,5,.90));opacity:0;pointer-events:none;
       transition:opacity .18s ease}
