@@ -2257,14 +2257,20 @@ window.Scene = (function () {
     if (!el) return;
     var M = G.M;
     var from = M && typeof M.shownMin === 'number' ? M.shownMin : Math.max(0, to - 6);
-    var t0 = performance.now(), dur = 1100;
+    if (from > to) from = Math.max(0, to - 6);
     if (clockIv) { clearInterval(clockIv); clockIv = null; }
+    var gap = Math.max(1, to - from);
+    // the clock ticks minute by minute instead of jumping, so it reads like a running match
+    var per = Math.max(260, Math.min(820, 3400 / gap));
+    var cur = from;
+    el.textContent = toAr(cur) + "'";
     clockIv = setInterval(function () {
-      var k = Math.min(1, (performance.now() - t0) / dur);
-      var m = Math.round(from + (to - from) * k);
-      el.textContent = toAr(m) + "'";
-      if (k >= 1) { clearInterval(clockIv); clockIv = null; }
-    }, 70);
+      if (!G.M || G.M !== M) { clearInterval(clockIv); clockIv = null; return; }
+      cur = Math.min(to, cur + 1);
+      el.textContent = toAr(cur) + "'";
+      if (M) M.shownMin = cur;
+      if (cur >= to) { clearInterval(clockIv); clockIv = null; }
+    }, per);
     if (M) M.shownMin = to;
   }
 
