@@ -880,8 +880,9 @@ html,body{height:100%;background:#06100c;overflow:hidden;
       var kdir = kpos.x - M3.keeper.x0;
       var kprog = clampN(kpos.prog || 0, 0, 1);
       var kside = kdir >= 0 ? 1 : -1;
-      kRoll = -kside * (0.10 + 1.25 * kprog);
-      kLift = 0.10 + 0.30 * kprog;
+      var kHigh = clampN(((M3.keeper.targetH || 1.0) - 1.0) / 1.4, 0, 1);
+      kRoll = -kside * (0.10 + 1.05 * kprog);
+      kLift = 0.04 + (0.12 + 0.34 * kHigh) * kprog;
     }
     drawPlayer(kpos.x, keeper.z, keeper.yaw, now / 600, true, 'keep', kRoll, kLift);
     drawPlayer(player.x, player.z, player.yaw, phase, moving);
