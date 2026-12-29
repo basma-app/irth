@@ -817,6 +817,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     downPt = p;
     M3.phase = 'aim'; M3.path = [{ x: M3.ball.x, y: M3.ball.y, z: M3.ball.z }];
     M3.aim = aimFromScreen(p.x, p.y);
+    M3.aimDirty = true;
     if (e.preventDefault) e.preventDefault();
     try { if (cv.setPointerCapture && aimId !== null) cv.setPointerCapture(aimId); } catch (err) {}
   }
@@ -830,14 +831,14 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     if (!aiming) return;
     var p = ptLocal(e);
     var a = aimFromScreen(p.x, p.y);
-    if (a) M3.aim = a;
+    if (a) { M3.aim = a; M3.aimDirty = true; }
     if (e.preventDefault) e.preventDefault();
   }
   function onShootUp(e) {
     if (!aiming) return;
     var p = ptLocal(e);
     var a = aimFromScreen(p.x, p.y);
-    if (a) M3.aim = a;                 // tap: shoot at the release point; drag: same, with the last aim
+    if (a) { M3.aim = a; M3.aimDirty = true; }   // tap: shoot at the release point; drag: same, with the last aim
     aiming = false;
     if (e && e.preventDefault) e.preventDefault();
     if (!M3.aim) { M3.phase = 'ready'; return; }
@@ -862,6 +863,20 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     window.addEventListener('mouseup', onShootUp);
   }
   window.addEventListener('touchcancel', onShootCancel, { passive: false });
+  var dbgEl = null;
+  if (/[?&]dbg/.test(location.search)) {
+    dbgEl = document.createElement('div');
+    dbgEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.75);color:#8df0b8;font:11px/1.4 monospace;padding:6px 8px;border-radius:8px;max-width:60vw;white-space:pre;pointer-events:none';
+    dbgEl.textContent = 'dbg ready';
+    document.body.appendChild(dbgEl);
+    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(function (t) {
+      cv.addEventListener(t, function (e) {
+        dbgEl.textContent = t + ' ' + (e.pointerType || '?') + '\n' +
+          Math.round(e.clientX) + ',' + Math.round(e.clientY) + '\n' +
+          'phase=' + M3.phase + ' aim=' + (M3.aim ? Math.round(M3.aim.x * 10) / 10 + ',' + Math.round(M3.aim.y * 10) / 10 : 'null');
+      }, { passive: true });
+    });
+  }
 
   // project a world point to screen (for the ball hit test and the aim tag)
   function worldToScreen(x, y, z) {
@@ -1017,7 +1032,7 @@ html,body{height:100%;background:#06100c;overflow:hidden;
     }
     draw(ballMesh, trs(M3.ball.x, M3.ball.y, M3.ball.z, 0, 1, 1, 1));
     if (M3.phase === 'aim') {
-      if (!M3.aimDirty) { buildAimDots(); M3.aimDirty = true; }
+      if (M3.aimDirty || !aimDots.length) { buildAimDots(); M3.aimDirty = false; }
       if (aimDots) { gl.enable(gl.BLEND); gl.depthMask(false); draw(aimDots, ident(mat4()), true, 0.85); gl.depthMask(true); gl.disable(gl.BLEND); }
     } else M3.aimDirty = false;
 
