@@ -757,13 +757,19 @@ window.Scene = (function () {
   function crowd() {
     if (L.crowd) return L.crowd;
     var arr = [], i, rows = 12;
+    var home = S.homeColor || '#5b7f96', away = S.awayColor || '#a06a6a';
+    var neutral = ['#5b7f96', '#7d6b8a', '#8a6a5a', '#4f7d72', '#9a8f7a', '#6b8fa8', '#a06a6a', '#5f8a9a'];
     for (i = 0; i < 640; i++) {
       var row = Math.floor(Math.random() * rows);
       var y = L.horizon * (0.20 + (row / rows) * 0.76);
+      var u = Math.random(), col;
+      if (u < 0.52) col = home;
+      else if (u < 0.74) col = away;
+      else col = neutral[(Math.random() * 8) | 0];
       arr.push({
         x: Math.random() * W, y: y + rnd(-1.4, 1.4),
         r: (1.15 + row * 0.16) * rnd(0.8, 1.45),
-        c: ['#5b7f96', '#7d6b8a', '#8a6a5a', '#4f7d72', '#9a8f7a', '#6b8fa8', '#a06a6a', '#5f8a9a'][(Math.random() * 8) | 0],
+        c: col,
         p: Math.random() * 6.28, a: 0.40 + Math.random() * 0.42
       });
     }
@@ -1247,6 +1253,10 @@ window.Scene = (function () {
 
   /* ---------------- scenario ---------------- */
   function setScenario(sc) {
+    if (sc && sc.colors && (S.homeColor !== sc.colors.mate || S.awayColor !== sc.colors.opp)) {
+      S.homeColor = sc.colors.mate; S.awayColor = sc.colors.opp;
+      L.crowd = null; L.flags = null;
+    }
     S.sc = sc;
     S.phase = 'draw';
     S.path = [];
@@ -1890,6 +1900,7 @@ window.Scene = (function () {
     var d = DIFF[G.s.diff];
     var out = {
       ball: sc.ball, keeperX: sc.keeperX || 0,
+      colors: { mate: '#2f6fd0', opp: '#c0392b' },
       keeperSkill: clamp((sc.keeperSkill != null ? sc.keeperSkill : 0.5) * (0.7 + 0.6 * d.keeper) - 0.05 * (G.s.player.skills.accuracy - 1), 0.1, 0.95),
       players: (sc.players || []).map(function (p) {
         return {
